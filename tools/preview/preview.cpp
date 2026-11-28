@@ -8,10 +8,13 @@
 //   shot:NAME   draws the game into NAME.pgm
 //   row:NAME    draws the game's home-page row into NAME.pgm, to check its name and icon
 //   warning:NAME  draws the game with the shell's longest warning over it, to check it clears
-//   update      runs the game's update() as the loop would, until it's no longer busy()
+//   update      runs the game's update() as the loop would, until it's no longer busy(), moving the
+//               clock on a second before each pass
 //   press:X,Y   a finger down, hold:X,Y the same finger held, release its lift: the calls a
 //               game whose usesHold() is true gets. A hold's lift taps nothing, as on the device.
 //   swipe:X1,Y1,X2,Y2  a finger drawn from one screen position to another; prints what it returned
+#include <Arduino.h>
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -163,6 +166,7 @@ int main(int argc, char** argv) {
       bool redraw = false;
       int passes = 0;
       do {
+        previewMillis += 1000;
         redraw = game.update() || redraw;
         passes++;
       } while (game.busy() && passes < 100000);
