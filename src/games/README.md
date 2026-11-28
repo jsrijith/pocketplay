@@ -26,6 +26,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`diceroller/`](diceroller/) | Dice Roller | Original | One button and one result: a small screen to copy |
 | [`dungeon/`](dungeon/) | D&Diagrams | CrossPlay | The worked example of a port, with a layout struct for taps |
 | [`gridgambit/`](gridgambit/) | Grid Gambit | Original | Puzzles made between taps (`Game::update`), graded by a solver |
+| [`hearts/`](hearts/) | Hearts | CrossPlay | Three computer players on a beat (`Game::update`), and the deck and card art shared with Solitaire (`core/cards.h`, `ui/cards/`) |
 | [`islandmaps/`](islandmaps/) | Island Maps | Original | Up and Down stepping through a built-in list |
 | [`karubatiles/`](karubatiles/) | Karuba Tiles | Original | A tile drawn pixel by pixel from a table of its paths |
 | [`kakuro/`](kakuro/) | Kakuro | touch-licorice-apps | Digit keys for the selected cell, and the ways to make each run |

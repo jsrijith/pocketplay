@@ -4,6 +4,10 @@ What's new in each release, written for players. Each release's notes on GitHub 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
+## Unreleased
+
+- **Hearts:** a new card game against three computer players, ported from CrossPlay, played in landscape. Pass three cards, then dodge the hearts and the queen of spades: lowest score wins when someone reaches 100, and taking all 26 points shoots the moon. Cards you can't play are grey, and tapping one says which rule stops it. `TABLE: SHARP` or `TABLE: ROOKIE` picks how well the computer plays, and `RULES` explains the game in four pages. The game is saved after every card, and the menu keeps your record and the last game's scores.
+
 ## 0.10.0
 
 - **Yacht Dice:** a new game against the computer, ported from CrossPlay. Five dice, three rolls a turn and a scorecard of thirteen boxes: tap the dice to keep, roll the rest, then put the hand in a box. Every free box shows what it would score, the bonus line counts down to 63, and the computer plays its turn a roll at a time so you can follow it. A game in progress is saved on every move, and the menu keeps your record, your personal best and your last five of a kind.
