@@ -21,13 +21,21 @@ enum class Fan : uint8_t {
   Sideways,  // covered from the right: a tall narrow sliver down the left
 };
 
+// How a face is inked, as CrossPlay's cards/CardArt.h has it.
+enum class Ink : uint8_t {
+  Normal,
+  Dimmed,  // light grey (one dot in four) behind the index: a card that can't be played now
+  Picked,  // a double-thick edge: a card the player has chosen
+};
+
 // The suit mark, centred in the box. A box 32 or wider gets the 46 px art, and a
 // smaller one the 18 px art: nothing is resampled. Red suits are outlines.
 void drawSuit(uint8_t* frame, int left, int top, int width, int height, cards::Suit suit, bool outline);
 
 // A face-up card. visible is how much of its height the next card leaves showing:
 // the centre pip is drawn only on a card that shows whole.
-void drawCardFace(uint8_t* frame, int left, int top, int width, int height, uint8_t card, int visible, Fan fan);
+void drawCardFace(uint8_t* frame, int left, int top, int width, int height, uint8_t card, int visible, Fan fan,
+                  Ink ink = Ink::Normal);
 
 // A face-down card: a frame and a grey lattice, and the suit mark only on a whole one.
 void drawCardBack(uint8_t* frame, int left, int top, int width, int height, int visible, cards::Suit mark = cards::Suit::Spades);

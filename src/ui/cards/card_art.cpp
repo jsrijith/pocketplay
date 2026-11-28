@@ -47,6 +47,16 @@ bool insideRounded(int x, int y, int left, int top, int width, int height, int r
   return dx * dx + dy * dy <= radius * radius;
 }
 
+// Light grey, one dot in four, as ui's dimmed pill has it: a refused card is still
+// readable, and it's the cheapest grey on a part of the screen that changes often.
+void fillLightGrey(uint8_t* frame, int left, int top, int width, int height, int radius) {
+  for (int y = top; y < top + height; y++) {
+    for (int x = left; x < left + width; x++) {
+      if (x % 2 == 0 && y % 2 == 0 && insideRounded(x, y, left, top, width, height, radius)) setPixel(frame, x, y, true);
+    }
+  }
+}
+
 }  // namespace
 
 void drawSuit(uint8_t* frame, int left, int top, int width, int height, c::Suit suit, bool outline) {
@@ -65,10 +75,11 @@ void fillDarkGrey(uint8_t* frame, int left, int top, int width, int height, int 
 // The index is one line, rank then pip, so a card covered from below still shows
 // its suit. A card covered from the right shows a sliver instead, so there the pip
 // goes under the rank. Both sit RADIUS in from the edges they touch.
-void drawCardFace(uint8_t* frame, int left, int top, int width, int height, uint8_t card, int visible, Fan fan) {
+void drawCardFace(uint8_t* frame, int left, int top, int width, int height, uint8_t card, int visible, Fan fan, Ink ink) {
   constexpr int INDEX_INSET = RADIUS;
   fillRoundRect(frame, left, top, width, height, RADIUS, false);
-  drawRoundRectOutline(frame, left, top, width, height, RADIUS, EDGE);
+  if (ink == Ink::Dimmed) fillLightGrey(frame, left, top, width, height, RADIUS);
+  drawRoundRectOutline(frame, left, top, width, height, RADIUS, ink == Ink::Picked ? EDGE * 2 : EDGE);
 
   ui::drawTextLeft(frame, Font::Size20, left + 9, top + INDEX_INSET, 28, c::rankLabel(c::rankOf(card)));
 
