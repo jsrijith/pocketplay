@@ -7,8 +7,8 @@ cd "$(dirname "$0")"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 SRC=../../src/games/solitaire
-"${CXX:-c++}" -std=c++17 $FLAGS -I"$SRC" test_solitaire.cpp "$SRC/solitaire_rules.cpp" -o "$OUT/test_solitaire"
+"${CXX:-c++}" -std=c++17 $FLAGS -I"$SRC" -I../../src test_solitaire.cpp "$SRC/solitaire_rules.cpp" -o "$OUT/test_solitaire"
 "$OUT/test_solitaire"
-"${CXX:-c++}" -std=c++17 $FLAGS -I"$SRC" test_solitaire_save.cpp "$SRC/solitaire_rules.cpp" "$SRC/solitaire_save.cpp" \
+"${CXX:-c++}" -std=c++17 $FLAGS -I"$SRC" -I../../src test_solitaire_save.cpp "$SRC/solitaire_rules.cpp" "$SRC/solitaire_save.cpp" \
   "$SRC/solitaire_record.cpp" -o "$OUT/test_solitaire_save"
 "$OUT/test_solitaire_save"

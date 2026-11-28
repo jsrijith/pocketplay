@@ -18,7 +18,7 @@
 
 #include <cstdint>
 
-#include "cards.h"
+#include "core/cards.h"
 
 namespace solitaire {
 

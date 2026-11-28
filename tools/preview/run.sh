@@ -43,7 +43,7 @@ trap 'rm -rf "$BUILD"' EXIT
   "$DEFINE" -I"$HERE/stub" -I"$ROOT/src" -I"$SOURCE" -I"$TONE/include" \
   "$HERE/preview.cpp" "$HERE/storage_stub.cpp" "$HERE/net_stub.cpp" "$HERE/link_stub.cpp" \
   "$TONE/src/ImageToneMapper.cpp" "$ROOT/src/core/graphics.cpp" "$ROOT/src/core/text.cpp" "$ROOT"/src/ui/*.cpp \
-  "$ROOT"/src/ui/link/*.cpp "$LINK/protocol.cpp" "$LINK/session.cpp" "$LINK/play.cpp" "$LINK/match.cpp" \
+  "$ROOT"/src/ui/link/*.cpp "$ROOT"/src/ui/cards/*.cpp "$LINK/protocol.cpp" "$LINK/session.cpp" "$LINK/play.cpp" "$LINK/match.cpp" \
   "$SOURCE"/*.cpp -o "$BUILD/preview"
 
 (cd "$OUT_DIR" && "$BUILD/preview" . "$@")

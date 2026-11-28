@@ -2,7 +2,7 @@
 
 #include <cstdio>
 
-#include "card_art.h"
+#include "ui/cards/card_art.h"
 #include "core/graphics.h"
 #include "core/text.h"
 #include "ui/ui.h"

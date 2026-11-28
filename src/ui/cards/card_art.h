@@ -2,9 +2,9 @@
 
 #include <cstdint>
 
-#include "cards.h"
+#include "core/cards.h"
 
-// Drawing a playing card, ported from CrossPlay's cards/CardArt.cpp onto
+// Drawing a playing card, for every card game. Ported from CrossPlay's cards/CardArt.cpp onto
 // core/graphics. The geometry is CrossPlay's.
 namespace cardart {
 
