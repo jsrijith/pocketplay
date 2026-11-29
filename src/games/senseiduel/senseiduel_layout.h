@@ -16,7 +16,11 @@ constexpr int kScreenHeight = 800;
 constexpr int kContentTop = 108;  // ui::CONTENT_TOP, under the band and the shell's warning line
 constexpr int kMargin = 16;
 constexpr int kGap = 16;
-constexpr int kPillHeight = 52;  // ui::PILL_HEIGHT
+// The SWAP row is shorter than ui::PILL_HEIGHT, and the margins under and over it narrower, so
+// the cards can have 32 px squares: three cards stand in the screen's height.
+constexpr int kPillHeight = 44;
+constexpr int kBottom = 10;
+constexpr int kRowGap = 6;
 
 // Turning a point or a rectangle 180 degrees about the middle of the content area.
 constexpr int kTurnX = kScreenWidth - 1;
@@ -27,15 +31,15 @@ inline Rect turned(const Rect& r) { return {kTurnX + 1 - r.x - r.w, kTurnY + 1 -
 
 // A card: its name across the top, then its 5 x 5 grid.
 constexpr int kCardWidth = (kScreenWidth - 2 * kMargin - kGap) / 2;  // 216
-constexpr int kCardHeight = 168;
-constexpr int kCell = 28;
+constexpr int kCardHeight = 188;
+constexpr int kCell = 32;
 constexpr int kNameTop = 2;
 constexpr int kNameHeight = 22;
 constexpr int kGridTop = kNameTop + kNameHeight + 2;
 
 // PLAYER 1's half, from the bottom up: the status capsule and SWAP, then the two cards.
-constexpr int kRowTop = kScreenHeight - kMargin - kPillHeight;  // 732
-constexpr int kCardTop = kRowTop - 10 - kCardHeight;              // 554
+constexpr int kRowTop = kScreenHeight - kBottom - kPillHeight;  // 746
+constexpr int kCardTop = kRowTop - kRowGap - kCardHeight;        // 552
 constexpr int kHalfTop = kCardTop;
 
 inline Rect handCard(int slot) { return {kMargin + slot * (kCardWidth + kGap), kCardTop, kCardWidth, kCardHeight}; }
@@ -44,7 +48,7 @@ inline Rect actionPill() { return {kMargin + kCardWidth + kGap, kRowTop, kCardWi
 inline Rect half() { return {0, kHalfTop, kScreenWidth, kScreenHeight - kHalfTop}; }
 
 // The middle: the common card, with UNDO and END either side; or END's question.
-constexpr int kMiddleTop = kContentTop + (kScreenHeight - kHalfTop);  // 354, where PLAYER 2's half ends
+constexpr int kMiddleTop = kContentTop + (kScreenHeight - kHalfTop);  // 356, where PLAYER 2's half ends
 constexpr int kMiddleCentre = (kMiddleTop + kHalfTop) / 2;           // 454
 static_assert(2 * kMiddleCentre == kTurnY + 1, "the middle turns onto itself");
 constexpr int kSidePillWidth = (kScreenWidth - 2 * kMargin - kCardWidth - 2 * kGap) / 2;  // 100

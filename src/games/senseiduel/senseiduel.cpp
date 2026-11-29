@@ -24,7 +24,9 @@ constexpr const char* SAVE_FILE = "senseiduel";
 constexpr size_t FRAME_BYTES = static_cast<size_t>(EInkDisplay::DISPLAY_WIDTH_BYTES) * EInkDisplay::DISPLAY_HEIGHT;
 constexpr int INNER_WIDTH = SCREEN_WIDTH - 2 * sd::kMargin;
 static_assert(sd::kScreenWidth == SCREEN_WIDTH && sd::kScreenHeight == SCREEN_HEIGHT, "the layout's screen is the panel's");
-static_assert(sd::kContentTop == ui::CONTENT_TOP && sd::kPillHeight == ui::PILL_HEIGHT, "the layout uses the shared sizes");
+static_assert(sd::kContentTop == ui::CONTENT_TOP, "the layout starts with the content");
+// The start screen's DEAL sits where every game's bottom pill does.
+constexpr int DEAL_TOP = SCREEN_HEIGHT - sd::kMargin - ui::PILL_HEIGHT;
 
 constexpr const char* START_TEXT[] = {
     "THE MOVE CARDS FOR ONITAMA, FROM THE BASE GAME AND THE EXPANSION. THE BOARD AND PIECES STAY ON THE TABLE.",
@@ -88,7 +90,7 @@ class SenseiDuel final : public Game {
       return TapResult::Leave;
     }
     if (state_.phase == sd::Phase::Start) {
-      if (!ui::isInBox(x, y, sd::kMargin, sd::kRowTop, INNER_WIDTH, ui::PILL_HEIGHT)) return TapResult::Nothing;
+      if (!ui::isInBox(x, y, sd::kMargin, DEAL_TOP, INNER_WIDTH, ui::PILL_HEIGHT)) return TapResult::Nothing;
       const uint64_t seed = (static_cast<uint64_t>(esp_random()) << 32) ^ static_cast<uint64_t>(micros()) ^ esp_random();
       return apply(sd::deal(state_, seed));
     }
@@ -192,13 +194,13 @@ class SenseiDuel final : public Game {
     constexpr const char* HEADLINE = "32 MOVE CARDS, 5 IN PLAY";
     const Font headline = textWidth(Font::Size30, HEADLINE) <= INNER_WIDTH ? Font::Size30 : Font::Size20;
     drawTextInBox(frame, headline, sd::kMargin, top, INNER_WIDTH, 44, HEADLINE);
-    const int room = sd::kRowTop - 12 - (top + 56);
+    const int room = DEAL_TOP - 12 - (top + 56);
     int needed = 0;
     for (const char* p : START_TEXT) needed += wrappedHeight(Font::Size20, INNER_WIDTH, p) + PARAGRAPH_GAP;
     const Font font = needed - PARAGRAPH_GAP <= room ? Font::Size20 : Font::Size14;
     int y = top + 56;
     for (const char* p : START_TEXT) y += drawWrapped(frame, font, sd::kMargin, y, INNER_WIDTH, p) + PARAGRAPH_GAP;
-    ui::drawPill(frame, sd::kMargin, sd::kRowTop, INNER_WIDTH, "DEAL", true);
+    ui::drawPill(frame, sd::kMargin, DEAL_TOP, INNER_WIDTH, "DEAL", true);
   }
 
   TapResult apply(sd::Change change) {

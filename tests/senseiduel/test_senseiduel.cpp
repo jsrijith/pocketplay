@@ -216,10 +216,11 @@ void checkSave() {
 void checkLayout() {
   const Rect parts[] = {handCard(0), handCard(1), statusBox(), actionPill()};
   for (const Rect& r : parts) {
-    check(r.x >= kMargin && r.x + r.w <= kScreenWidth - kMargin && r.y + r.h <= kScreenHeight - kMargin, "PLAYER 1's half fits the margins");
+    check(r.x >= kMargin && r.x + r.w <= kScreenWidth - kMargin && r.y + r.h <= kScreenHeight - kBottom, "PLAYER 1's half fits the margins");
     const Rect t = turned(r);
     check(t.y >= kContentTop && t.y + t.h <= kMiddleTop && t.x >= kMargin && t.x + t.w <= kScreenWidth - kMargin, "PLAYER 2's half sits between the band and the middle");
   }
+  check(commonCard().y - kMiddleTop >= 4 && kHalfTop - (commonCard().y + commonCard().h) >= 4, "the common card keeps a gap from both halves");
   const Rect middle[] = {commonCard(), undoPill(), endPill(), askBox(), noPill(), yesPill()};
   for (const Rect& r : middle) check(r.y >= kMiddleTop && r.y + r.h <= kHalfTop, "the middle stays between the halves");
   const Rect c = commonCard();
