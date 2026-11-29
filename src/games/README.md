@@ -25,6 +25,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`connections/`](connections/) | Connections | CrossPlay | A download parsed as it arrives, and a layout tested on every board |
 | [`crowncrest/`](crowncrest/) | Crown & Crest | Original | Fair dice: rejection sampling, checked over 600,000 rolls in the tests |
 | [`diceroller/`](diceroller/) | Dice Roller | Original | One button and one result: a small screen to copy |
+| [`dotsandboxes/`](dotsandboxes/) | Dots and Boxes | davozola's CrossPlay fork | Taps found by the nearest free line, from the same grid that draws it (`dotsandboxes_layout.h`) |
 | [`dungeon/`](dungeon/) | D&Diagrams | CrossPlay | The worked example of a port, with a layout struct for taps |
 | [`game2048/`](game2048/) | 2048 | touch-licorice-apps | Swipes and the Up and Down buttons moving the whole board |
 | [`gridgambit/`](gridgambit/) | Grid Gambit | Original | Puzzles made between taps (`Game::update`), graded by a solver |

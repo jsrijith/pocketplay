@@ -27,6 +27,7 @@ SHOTS=(
   "connections connectionsGame tap:150,160 tap:297,218 tap:182,218 tap:67,333 tap:182,563 tap:395,758 tap:297,448 tap:182,448"
   "crowncrest crownCrestGame tap:400,756"
   "diceroller diceRollerGame tap:355,756 tap:355,756 tap:355,756"
+  "dotsandboxes dotsAndBoxesGame tap:240,753 tap:81,128 update tap:28,181 update tap:81,234 update tap:134,181 update tap:399,552 update tap:452,499 update tap:293,446 update update"
   "dungeon dungeonGame tap:240,756"
   "game2048 game2048Game swipe:400,400,100,400 swipe:240,600,240,300 swipe:100,400,400,400 swipe:240,300,240,600 swipe:400,400,100,400 swipe:240,600,240,300 swipe:400,400,100,400 swipe:240,600,240,300"
   "gridgambit gridGambitGame update"

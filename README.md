@@ -2,9 +2,9 @@
 
 # PocketPlay
 
-A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 39 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
+A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 40 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
 
-PocketPlay drew heavy inspiration from [CrossPlay](https://github.com/ma-r-s/crossplay), and while it has since grown to include its own unique design, games, and features, most of its games were ported from open-source projects: thirteen from CrossPlay, including the very first ones, twelve from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel, and one from [davozola's fork of CrossPlay](https://github.com/davozola/crossplay). I would like to extend my sincere thanks to the authors of all of them: CrossPlay laid the foundation that made this possible, and touch-licorice-apps brought many of the puzzle games and their puzzles.
+PocketPlay drew heavy inspiration from [CrossPlay](https://github.com/ma-r-s/crossplay), and while it has since grown to include its own unique design, games, and features, most of its games were ported from open-source projects: thirteen from CrossPlay, including the very first ones, twelve from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel, and two from [davozola's fork of CrossPlay](https://github.com/davozola/crossplay). I would like to extend my sincere thanks to the authors of all of them: CrossPlay laid the foundation that made this possible, and touch-licorice-apps brought many of the puzzle games and their puzzles.
 
 This entire project was also developed using Claude. Having no background in firmware development or C++, I could not have built this independently—Claude was instrumental in turning the idea into reality.
 
@@ -56,6 +56,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 | [**Yacht Dice**](src/games/yachtdice/README.md) | Five dice, three rolls a turn and a scorecard of thirteen boxes, against the computer or a second Sticky nearby. |
 | [**Connect Four**](src/games/connectfour/README.md) | Drop discs against the computer to get four in a line, across, up or on a diagonal. |
 | [**Reversi**](src/games/reversi/README.md) | Trap the other colour between two of yours and turn it over, on an 8x8 or 6x6 board, against the computer at four levels or a second player on the same screen, with undo. |
+| [**Dots and Boxes**](src/games/dotsandboxes/README.md) | Take turns drawing lines between dots and claim every square you close, on boards from 3x3 to 6x6, against the computer at three levels or a second player on the same screen, with undo. |
 | [**Checkers**](src/games/checkers/README.md) | English draughts against the computer, or against a second Sticky nearby. Taking is compulsory, and the pieces that can move are marked. |
 | [**Sea Battle**](src/games/seabattle/README.md) | Hide five ships on a 10x10 grid and take turns firing at the other fleet, against the computer or a second Sticky nearby. |
 | [**Tic Tac Toe**](src/games/tictactoe/README.md) | Two players on one device, or against a second Sticky nearby. |
@@ -310,7 +311,7 @@ PocketPlay builds on other people's work, each under its own licence, kept besid
 
 - [CrossPlay](https://github.com/ma-r-s/crossplay) by Mario Ruiz: the project that inspired PocketPlay. Several games began as ports of its games, and the font headers come from it (MIT)
 - [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel: the rules and puzzles behind Lights Out, Suguru, Sokoban, Queens, Peg Solitaire, Text Adventures, Word Ladder, Nonograms, Kakuro, Chess Puzzles, 2048 and Hashi (MIT)
-- [davozola's CrossPlay fork](https://github.com/davozola/crossplay): the rules, computer opponent and icon behind Reversi (MIT)
+- [davozola's CrossPlay fork](https://github.com/davozola/crossplay): the rules, computer opponents and icons behind Reversi and Dots and Boxes (MIT)
 - [Lichess puzzle database](https://database.lichess.org/#puzzles): Chess Puzzles' puzzles (CC0)
 - [Lucide](https://lucide.dev): home-page icons, the apps icon, Calculator's keys, PocketBGG's icon, and the chess pieces in Grid Gambit and Last Piece (ISC)
 - [stb_image](https://github.com/nothings/stb) by Sean Barrett: PocketBGG's cover decoding (public domain or MIT, in `src/apps/pocketbgg/third_party/LICENSE-stb.txt`)
