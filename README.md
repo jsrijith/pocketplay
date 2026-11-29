@@ -2,9 +2,9 @@
 
 # PocketPlay
 
-A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 40 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
+A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 41 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
 
-PocketPlay drew heavy inspiration from [CrossPlay](https://github.com/ma-r-s/crossplay), and while it has since grown to include its own unique design, games, and features, most of its games were ported from open-source projects: thirteen from CrossPlay, including the very first ones, twelve from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel, and two from [davozola's fork of CrossPlay](https://github.com/davozola/crossplay). I would like to extend my sincere thanks to the authors of all of them: CrossPlay laid the foundation that made this possible, and touch-licorice-apps brought many of the puzzle games and their puzzles.
+PocketPlay drew heavy inspiration from [CrossPlay](https://github.com/ma-r-s/crossplay), and while it has since grown to include its own unique design, games, and features, most of its games were ported from open-source projects: fourteen from CrossPlay, including the very first ones, twelve from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel, and two from [davozola's fork of CrossPlay](https://github.com/davozola/crossplay). I would like to extend my sincere thanks to the authors of all of them: CrossPlay laid the foundation that made this possible, and touch-licorice-apps brought many of the puzzle games and their puzzles.
 
 This entire project was also developed using Claude. Having no background in firmware development or C++, I could not have built this independently—Claude was instrumental in turning the idea into reality.
 
@@ -66,6 +66,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 | Game | What it is |
 |---|---|
 | [**One Clue**](src/games/oneclue/README.md) | A deck of 110 word cards for the party game where everyone writes a one-word clue and matching clues cancel. It deals the cards; you keep score on paper. |
+| [**Secret Keeper**](src/games/secretkeeper/README.md) | A party game for 4 to 8 passed round one Sticky. The Master knows a secret word and answers only yes or no; find it in five minutes, then vote on who else knew it, if anyone. |
 | [**Think Alike**](src/games/thinkalike/README.md) | A deck of questions for the party game where everyone writes an answer and matching the most common one scores. The questions are a text file on the card, so you can add your own. |
 | [**Symbol Dice**](src/games/symboldice/README.md) | Two dice of six symbols for a 12-turn roll-and-write game played on paper, with a turn counter. |
 | [**Dice Roller**](src/games/diceroller/README.md) | Two dice and their total, with one button to roll again, for any board game. |
