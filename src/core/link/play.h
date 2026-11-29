@@ -82,6 +82,7 @@ enum class GameId : uint16_t {
   // PocketPlay's own games take 0xE0xx, which CrossPlay doesn't use, so neither
   // firmware's game can match one of the other's.
   TicTacToe = 0xE001,
+  DotsAndBoxes = 0xE002,
   // Reserved for host tests, which need an id no real game will ever use.
   Test = 0xFF01,
 };
@@ -99,7 +100,7 @@ enum class GameId : uint16_t {
 constexpr GameId kAllGameIds[] = {
     GameId::Chess,        GameId::ConnectFour, GameId::Battleship, GameId::Jaipur, GameId::Checkers, GameId::Yahtzee,
     GameId::Knucklebones, GameId::SeaSalt,     GameId::ToyBattle,  GameId::Go,     GameId::Hex,      GameId::Test,
-    GameId::TicTacToe,
+    GameId::TicTacToe,    GameId::DotsAndBoxes,
 };
 
 constexpr bool gameIdsAreDistinct() {
