@@ -28,12 +28,11 @@ static_assert(sd::kContentTop == ui::CONTENT_TOP, "the layout starts with the co
 // The start screen's DEAL sits where every game's bottom pill does.
 constexpr int DEAL_TOP = SCREEN_HEIGHT - sd::kMargin - ui::PILL_HEIGHT;
 
-constexpr const char* START_TEXT[] = {
-    "THE MOVE CARDS FOR ONITAMA, FROM THE BASE GAME AND THE EXPANSION. THE BOARD AND PIECES STAY ON THE TABLE.",
-    "LAY THE STICKY FLAT BETWEEN YOU. PLAYER 1 SITS AT THE BOTTOM, AND PLAYER 2 ACROSS THE TABLE, WHERE THEIR HALF FACES THEM.",
-    "AFTER THE DEAL, TAP THE COLOUR OF YOUR PIECES. A SOLID SQUARE BY A CARD'S NAME MEANS RED, AND AN OUTLINED ONE BLUE. "
-    "WHOEVER'S COLOUR MATCHES THE COMMON CARD GOES FIRST.",
-    "ON YOUR TURN, TAP THE CARD YOU MOVED WITH, THEN SWAP: IT TAKES THE COMMON CARD'S PLACE.",
+// The start screen's three steps, short enough to read at a glance.
+constexpr const char* START_STEPS[] = {
+    "LAY IT FLAT BETWEEN YOU.",
+    "DEAL. TAP YOUR PIECES' COLOUR.",
+    "TAP THE CARD YOU MOVED WITH, THEN SWAP.",
 };
 
 // The moves' grey: every other dot, darker than DESIGN.md's one in four so the moves stand out on
@@ -213,18 +212,47 @@ class SenseiDuel final : public Game {
     }
   }
 
+  // A numbered step: the number in a ring, the text beside it. Returns the height it took.
+  int drawStep(uint8_t* frame, int n, int y, const char* text) {
+    constexpr int R = 20;
+    drawRing(frame, sd::kMargin + R, y + R, R, 3, true);
+    const char digit[2] = {static_cast<char>('0' + n), 0};
+    drawTextInBox(frame, Font::Size20, sd::kMargin, y, 2 * R, 2 * R, digit);
+    const int left = sd::kMargin + 2 * R + 14;
+    const int width = SCREEN_WIDTH - sd::kMargin - left;
+    const int h = wrappedHeight(Font::Size20, width, text);
+    drawWrapped(frame, Font::Size20, left, y + (h < 2 * R ? (2 * R - h) / 2 : 0), width, text);
+    return h > 2 * R ? h : 2 * R;
+  }
+
+  // The key to the cards' marks, drawn with the marks themselves: a solid square for red, an
+  // outlined one for blue.
+  void drawKey(uint8_t* frame, int y) {
+    constexpr int MARK = 20;
+    constexpr int GAP = MARK / 2;
+    constexpr int SPACE = 3 * MARK;
+    const int redWidth = textWidth(Font::Size20, "RED");
+    const int blueWidth = textWidth(Font::Size20, "BLUE");
+    int x = (SCREEN_WIDTH - (MARK + GAP + redWidth + SPACE + MARK + GAP + blueWidth)) / 2;
+    fillRect(frame, x, y + 4, MARK, MARK, true);
+    x += MARK + GAP;
+    ui::drawTextLeft(frame, Font::Size20, x, y, MARK + 8, "RED");
+    x += redWidth + SPACE;
+    drawRectOutline(frame, x, y + 4, MARK, MARK, 3);
+    x += MARK + GAP;
+    ui::drawTextLeft(frame, Font::Size20, x, y, MARK + 8, "BLUE");
+  }
+
+  // The headline, three numbered steps, the key to the cards' colours, then DEAL.
   void drawStart(uint8_t* frame) {
-    constexpr int PARAGRAPH_GAP = 16;
+    constexpr int STEP_GAP = 28;
     const int top = ui::CONTENT_TOP;
-    constexpr const char* HEADLINE = "32 MOVE CARDS, 5 IN PLAY";
-    const Font headline = textWidth(Font::Size30, HEADLINE) <= INNER_WIDTH ? Font::Size30 : Font::Size20;
-    drawTextInBox(frame, headline, sd::kMargin, top, INNER_WIDTH, 44, HEADLINE);
-    const int room = DEAL_TOP - 12 - (top + 56);
-    int needed = 0;
-    for (const char* p : START_TEXT) needed += wrappedHeight(Font::Size20, INNER_WIDTH, p) + PARAGRAPH_GAP;
-    const Font font = needed - PARAGRAPH_GAP <= room ? Font::Size20 : Font::Size14;
-    int y = top + 56;
-    for (const char* p : START_TEXT) y += drawWrapped(frame, font, sd::kMargin, y, INNER_WIDTH, p) + PARAGRAPH_GAP;
+    drawTextInBox(frame, Font::Size30, sd::kMargin, top, INNER_WIDTH, 44, "ONITAMA CARDS");
+    int y = top + 70;
+    for (int k = 0; k < 3; k++) y += drawStep(frame, k + 1, y, START_STEPS[k]) + STEP_GAP;
+    y += STEP_GAP;
+    drawKey(frame, y);
+    drawTextInBox(frame, Font::Size14, sd::kMargin, y + 40, INNER_WIDTH, 28, "COMMON CARD'S COLOUR STARTS");
     ui::drawPill(frame, sd::kMargin, DEAL_TOP, INNER_WIDTH, "DEAL", true);
   }
 
