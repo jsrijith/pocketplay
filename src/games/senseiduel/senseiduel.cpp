@@ -32,11 +32,12 @@ constexpr const char* START_TEXT[] = {
     "ON YOUR TURN, TAP THE CARD YOU MOVED WITH, THEN SWAP: IT TAKES THE COMMON CARD'S PLACE.",
 };
 
-// The one-dot-in-four grey of DESIGN.md.
+// The moves' grey: every other dot, darker than DESIGN.md's one in four so the moves stand out on
+// the panel from across the table.
 void fillGrey(uint8_t* frame, int left, int top, int width, int height) {
   for (int y = top; y < top + height; y++) {
     for (int x = left; x < left + width; x++) {
-      if (x % 2 == 0 && y % 2 == 0) setPixel(frame, x, y, true);
+      if ((x + y) % 2 == 0) setPixel(frame, x, y, true);
     }
   }
 }
@@ -50,11 +51,11 @@ void drawPill(uint8_t* frame, const sd::Rect& r, const char* label, bool live) {
 }
 
 // A card as its holder sees it: the name across the top, then the 5 x 5 grid, the piece black and
-// its moves grey. A picked card has a thick frame.
+// its moves grey. No border, except a thick frame round a picked card.
 void drawCard(uint8_t* frame, const sd::Rect& r, int id, bool picked) {
   const sd::Card& card = sd::kDeck[id];
-  drawRectOutline(frame, r.x, r.y, r.w, r.h, picked ? ui::FRAME : 2);
-  drawTextInBox(frame, Font::Size20, r.x, r.y + sd::kNameTop, r.w, sd::kNameHeight, card.name);
+  if (picked) drawRectOutline(frame, r.x, r.y, r.w, r.h, ui::FRAME);
+  drawTextInBox(frame, Font::Size14, r.x, r.y + sd::kNameTop, r.w, sd::kNameHeight, card.name);
   const int left = r.x + (r.w - 5 * sd::kCell) / 2;
   const int top = r.y + sd::kGridTop;
   for (int i = 0; i < 25; i++) {

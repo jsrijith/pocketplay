@@ -27,15 +27,15 @@ inline Rect turned(const Rect& r) { return {kTurnX + 1 - r.x - r.w, kTurnY + 1 -
 
 // A card: its name across the top, then its 5 x 5 grid.
 constexpr int kCardWidth = (kScreenWidth - 2 * kMargin - kGap) / 2;  // 216
-constexpr int kCardHeight = 160;
-constexpr int kCell = 24;
-constexpr int kNameTop = 4;
-constexpr int kNameHeight = 28;
+constexpr int kCardHeight = 168;
+constexpr int kCell = 28;
+constexpr int kNameTop = 2;
+constexpr int kNameHeight = 22;
 constexpr int kGridTop = kNameTop + kNameHeight + 2;
 
 // PLAYER 1's half, from the bottom up: the status capsule and SWAP, then the two cards.
 constexpr int kRowTop = kScreenHeight - kMargin - kPillHeight;  // 732
-constexpr int kCardTop = kRowTop - 12 - kCardHeight;              // 560
+constexpr int kCardTop = kRowTop - 10 - kCardHeight;              // 554
 constexpr int kHalfTop = kCardTop;
 
 inline Rect handCard(int slot) { return {kMargin + slot * (kCardWidth + kGap), kCardTop, kCardWidth, kCardHeight}; }
@@ -44,7 +44,7 @@ inline Rect actionPill() { return {kMargin + kCardWidth + kGap, kRowTop, kCardWi
 inline Rect half() { return {0, kHalfTop, kScreenWidth, kScreenHeight - kHalfTop}; }
 
 // The middle: the common card, with UNDO and END either side; or END's question.
-constexpr int kMiddleTop = kContentTop + (kScreenHeight - kHalfTop);  // 348, where PLAYER 2's half ends
+constexpr int kMiddleTop = kContentTop + (kScreenHeight - kHalfTop);  // 354, where PLAYER 2's half ends
 constexpr int kMiddleCentre = (kMiddleTop + kHalfTop) / 2;           // 454
 static_assert(2 * kMiddleCentre == kTurnY + 1, "the middle turns onto itself");
 constexpr int kSidePillWidth = (kScreenWidth - 2 * kMargin - kCardWidth - 2 * kGap) / 2;  // 100
