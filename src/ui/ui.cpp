@@ -11,13 +11,13 @@ namespace ui {
 namespace {
 constexpr int BORDER = 3;
 
-constexpr int BATTERY_WIDTH = 28;
-constexpr int BATTERY_HEIGHT = 14;
+// Big enough to hold "100" in Size14 inside the outline, so no percent sits beside it.
+constexpr int BATTERY_WIDTH = 44;
+constexpr int BATTERY_HEIGHT = 24;
 constexpr int BATTERY_BORDER = 2;
-constexpr int BATTERY_INSET = BATTERY_BORDER + 1;  // a white gap inside the outline
 constexpr int BATTERY_NUB_WIDTH = 3;
-constexpr int BATTERY_NUB_HEIGHT = 6;
-constexpr int BATTERY_TEXT_GAP = 6;
+constexpr int BATTERY_NUB_HEIGHT = 10;
+constexpr int BOLT_GAP = 6;
 
 constexpr int BOLT_WIDTH = 14;
 constexpr int BOLT_HEIGHT = 23;
@@ -46,6 +46,7 @@ constexpr uint8_t BOLT[] = {
     0xCF, 0xFF,  // ..##..........
     0xDF, 0xFF,  // ..#...........
 };
+static_assert(BATTERY_WIDTH + BATTERY_NUB_WIDTH + BOLT_GAP + BOLT_WIDTH == BATTERY_DRAWN_WIDTH, "ui.h's width matches the drawing");
 }  // namespace
 
 void drawBattery(uint8_t* frame, int left, int top, int height, int percent, bool charging) {
@@ -53,17 +54,12 @@ void drawBattery(uint8_t* frame, int left, int top, int height, int percent, boo
   drawRectOutline(frame, left, bodyTop, BATTERY_WIDTH, BATTERY_HEIGHT, BATTERY_BORDER);
   fillRect(frame, left + BATTERY_WIDTH, bodyTop + (BATTERY_HEIGHT - BATTERY_NUB_HEIGHT) / 2, BATTERY_NUB_WIDTH, BATTERY_NUB_HEIGHT, true);
 
-  const int fill = batteryFillWidth(percent, BATTERY_WIDTH - 2 * BATTERY_INSET);
-  fillRect(frame, left + BATTERY_INSET, bodyTop + BATTERY_INSET, fill, BATTERY_HEIGHT - 2 * BATTERY_INSET, true);
+  char label[8];
+  batteryLabel(percent, label, sizeof(label));
+  drawTextInBox(frame, Font::Size14, left, bodyTop, BATTERY_WIDTH, BATTERY_HEIGHT, label);
 
-  char label[12] = "--%";
-  if (percent >= 0) snprintf(label, sizeof(label), "%d%%", percent);
-  const int textLeft = left + BATTERY_WIDTH + BATTERY_NUB_WIDTH + BATTERY_TEXT_GAP;
-  drawTextLeft(frame, Font::Size20, textLeft, top, height, label);
-
-  // After the number, so the battery and number stay put when it comes and goes.
   if (charging) {
-    drawIcon(frame, BOLT, BOLT_WIDTH, BOLT_HEIGHT, textLeft + textWidth(Font::Size20, label) + BATTERY_TEXT_GAP, top + (height - BOLT_HEIGHT) / 2);
+    drawIcon(frame, BOLT, BOLT_WIDTH, BOLT_HEIGHT, left + BATTERY_WIDTH + BATTERY_NUB_WIDTH + BOLT_GAP, top + (height - BOLT_HEIGHT) / 2);
   }
 }
 

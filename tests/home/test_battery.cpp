@@ -1,6 +1,7 @@
-// The battery icon's fill and when the battery redraws, checked on the PC.
+// The number in the battery icon and when the battery redraws, checked on the PC.
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 #include "core/battery_state.h"
 #include "ui/battery_icon.h"
@@ -16,16 +17,18 @@ void expect(bool ok, const char* what) {
   }
 }
 
-void testFill() {
-  using ui::batteryFillWidth;
-
-  expect(batteryFillWidth(0, 22) == 0, "an empty battery fills nothing");
-  expect(batteryFillWidth(100, 22) == 22, "a full battery fills everything");
-  expect(batteryFillWidth(50, 22) == 11, "half fills half");
-  expect(batteryFillWidth(1, 22) == 1, "any charge at all shows");
-  expect(batteryFillWidth(99, 22) == 22, "rounds up");
-  expect(batteryFillWidth(-1, 22) == 0, "unknown fills nothing");
-  expect(batteryFillWidth(150, 22) == 22, "above 100 stays inside the icon");
+void testLabel() {
+  char out[8];
+  ui::batteryLabel(87, out, sizeof(out));
+  expect(std::strcmp(out, "87") == 0, "a percent is written without its sign");
+  ui::batteryLabel(100, out, sizeof(out));
+  expect(std::strcmp(out, "100") == 0, "a full battery says 100");
+  ui::batteryLabel(0, out, sizeof(out));
+  expect(std::strcmp(out, "0") == 0, "an empty battery says 0");
+  ui::batteryLabel(-1, out, sizeof(out));
+  expect(std::strcmp(out, "--") == 0, "unknown says --");
+  ui::batteryLabel(150, out, sizeof(out));
+  expect(std::strcmp(out, "100") == 0, "above 100 stays 100, so it fits the icon");
 }
 
 void testChargingChange() {
@@ -85,7 +88,7 @@ void testUnknown() {
 }  // namespace
 
 int main() {
-  testFill();
+  testLabel();
   testChargingChange();
   testBlip();
   testPercent();

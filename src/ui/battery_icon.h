@@ -1,15 +1,19 @@
 #pragma once
 
-// How much of the battery icon to fill, kept free of drawing so tests/home/ can check
-// it on the PC.
+#include <cstddef>
+#include <cstdio>
+
+// The number written inside the battery icon, kept free of drawing so tests/home/ can
+// check it on the PC.
 namespace ui {
 
-// Rounds up, so a battery with any charge left never draws as empty. A percent below
-// 0 means unknown, which draws empty.
-constexpr int batteryFillWidth(int percent, int maxWidth) {
-  if (percent <= 0) return 0;
-  if (percent >= 100) return maxWidth;
-  return (percent * maxWidth + 99) / 100;
+// The percent with no sign, clamped to 0..100, or "--" while it's unknown (below 0).
+inline void batteryLabel(int percent, char* out, size_t size) {
+  if (percent < 0) {
+    snprintf(out, size, "--");
+    return;
+  }
+  snprintf(out, size, "%d", percent > 100 ? 100 : percent);
 }
 
 }  // namespace ui

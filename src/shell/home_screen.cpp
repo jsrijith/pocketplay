@@ -40,11 +40,12 @@ constexpr int MARK_GAP = 4;
 constexpr int MARK_RADIUS = 8;
 constexpr int MARK_BORDER = 2;
 
-// The battery at its widest ("100%" and the bolt) ends at x=148. The marks are
-// centred, so they may spread this far either side of the middle before narrowing:
-// 4 pages (40 games) at full width.
-constexpr int BATTERY_RIGHT = 148;
-constexpr int MARKS_MAX_WIDTH = 2 * (SCREEN_WIDTH / 2 - BATTERY_RIGHT - ui::GAP);
+// The battery at its widest (charging, with the bolt) ends at BATTERY_RIGHT. The
+// marks sit centred on the screen while they fit between it and the apps target,
+// slide sideways once they don't, and narrow only past the whole span: 6 pages
+// (60 games) at full width.
+constexpr int BATTERY_RIGHT = ui::MARGIN + ui::BATTERY_DRAWN_WIDTH;
+constexpr int MARKS_MIN_LEFT = BATTERY_RIGHT + ui::GAP;
 
 constexpr int COG_SIZE = 32;
 constexpr int COG_LEFT = SCREEN_WIDTH - ui::MARGIN - COG_SIZE;
@@ -58,6 +59,9 @@ constexpr int COG_TARGET_TOP = BAR_TOP - ui::GAP / 2;
 // gap) to the cog's target, at the same height, with the icon centred in it.
 constexpr int APPS_TARGET_LEFT = 332;
 constexpr int APPS_LEFT = APPS_TARGET_LEFT + (COG_TARGET_LEFT - APPS_TARGET_LEFT - COG_SIZE) / 2;
+
+constexpr int MARKS_MAX_RIGHT = APPS_TARGET_LEFT - ui::GAP;
+constexpr int MARKS_MAX_WIDTH = MARKS_MAX_RIGHT - MARKS_MIN_LEFT;
 
 // Drawn from the Lucide "layout-grid" icon (lucide-static 1.72.0, ISC licence) at
 // 32 x 32 with its stroke widened from 2 to 3, so it weighs about the same as the
@@ -110,7 +114,7 @@ constexpr uint8_t COG[] = {
 
 static_assert(ui::CONTENT_TOP + homePages::ROWS_PER_PAGE * (ROW_HEIGHT + ui::ROW_GAP) - ui::ROW_GAP + ui::GAP <= BAR_TOP,
               "the rows must end above the bar");
-static_assert(SCREEN_WIDTH / 2 + MARKS_MAX_WIDTH / 2 + ui::GAP <= APPS_TARGET_LEFT, "the marks must clear the apps target");
+static_assert(MARKS_MAX_WIDTH >= 6 * MARK_WIDTH + 5 * MARK_GAP, "six pages of marks fit at full width");
 static_assert(APPS_TARGET_LEFT + COG_SIZE <= COG_TARGET_LEFT, "the apps icon must fit beside the cog");
 
 int page = 0;
@@ -127,9 +131,14 @@ int markWidth() {
   return fits < MARK_WIDTH ? fits : MARK_WIDTH;
 }
 
+// Centred on the screen, unless that would run into the battery or the apps target.
 int marksLeft() {
   const int count = pages();
-  return (SCREEN_WIDTH - (count * markWidth() + (count - 1) * MARK_GAP)) / 2;
+  const int width = count * markWidth() + (count - 1) * MARK_GAP;
+  const int centred = (SCREEN_WIDTH - width) / 2;
+  if (centred < MARKS_MIN_LEFT) return MARKS_MIN_LEFT;
+  if (centred + width > MARKS_MAX_RIGHT) return MARKS_MAX_RIGHT - width;
+  return centred;
 }
 
 void savePage() {

@@ -17,6 +17,7 @@ Before a release, add what changed under `## Unreleased` at the top, and commit 
 - **Hashi, Kakuro, Queens, Nonograms, Suguru and Chess Puzzles:** a puzzle you've solved before has a small tick at the right of the capsule above the board when you come back to it. Suguru and Chess Puzzles now remember which puzzles you've solved: those solved before this update aren't ticked, except one still finished on the board.
 - **Dots and Boxes: `PLAY NEARBY`**, a game against a second Sticky. Whoever draws first, by coin toss and then the player who didn't draw the last line, chooses the board size. Your lines stay on your Sticky until you tap `SUBMIT`, so `UNDO` can take them back first, squares and all; then the whole turn arrives on the other Sticky at once. Close a square and you draw again before you can submit.
 - **Reversi: `PLAY NEARBY`**, a game against a second Sticky, played like Dots and Boxes' nearby game. Whoever moves first plays black on their own board size. Your stone waits on your Sticky until you tap `SUBMIT`, so `UNDO` can take back a mis-tap, and when the other player has to pass you move again before submitting both.
+- **Home page:** the battery's percent is now written inside the battery icon, which leaves room on the bottom bar for more pages of games.
 
 ## 0.10.0
 

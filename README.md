@@ -165,7 +165,7 @@ PocketPlay checks that 64 KB area at every boot. Whatever the earlier firmware l
 | Open Settings | Tap the cog at the bottom right of the home page |
 | Open apps | Tap the grid of four squares beside the cog. BACK in an app returns to the apps page |
 | Change page | Tap a page number at the bottom, or press Up or Down. The home page shows 10 games a page, and Down on the last page goes back to the first |
-| See the battery | It's at the bottom left of the home page, with a bolt while charging |
+| See the battery | It's at the bottom left of the home page, with its percent inside and a bolt while charging |
 | Sleep | Hold OK for 1 second, or leave it idle for the sleep time |
 | Wake | Press OK. A game that was open comes back; otherwise you return to the home page |
 
