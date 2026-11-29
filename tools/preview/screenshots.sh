@@ -44,6 +44,7 @@ SHOTS=(
   "polyominopanic polyominoPanicGame tap:240,758"
   "queens queensGame tap:240,758 tap:182,758 tap:182,758 tap:182,758"
   "sokoban sokobanGame swipe:240,500,240,300 swipe:240,300,240,500 swipe:200,400,350,400"
+  "seabattle seaBattleGame tap:240,690 tap:400,758 tap:221,325 tap:221,325 update tap:295,251 tap:295,251 update tap:147,399 tap:147,399 update tap:258,362"
   "solitaire solitaireGame tap:166,428"
   "sudoku sudokuGame tap:218,604 update tap:342,752 tap:342,752"
   "suguru suguruGame tap:153,297"
