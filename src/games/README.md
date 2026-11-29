@@ -41,6 +41,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`oneclue/`](oneclue/) | One Clue | Original | A deck of cards dealt without repeats, for a party game |
 | [`pegsolitaire/`](pegsolitaire/) | Peg Solitaire | touch-licorice-apps | Two boards, undo and a best score per board |
 | [`polyominopanic/`](polyominopanic/) | Polyomino Panic | Original | Drawing shapes from a deck for a game played on paper |
+| [`senseiduel/`](senseiduel/) | Sensei Duel | Original | Half the screen drawn upside down for a player across the table (`getPixel()` and a scratch frame) |
 | [`seabattle/`](seabattle/) | Sea Battle | CrossPlay | A setup step over the link, where each side sends its fleet in turn |
 | [`queens/`](queens/) | Queens | touch-licorice-apps | Puzzle banks in six sizes, and hints |
 | [`sokoban/`](sokoban/) | Sokoban | touch-licorice-apps | Swipes (`Game::onSwipe`), level packs and a best per level |

@@ -2,7 +2,7 @@
 
 # PocketPlay
 
-A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 37 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
+A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 38 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
 
 PocketPlay drew heavy inspiration from [CrossPlay](https://github.com/ma-r-s/crossplay), and while it has since grown to include its own unique design, games, and features, most of its games were ported from two open-source projects: thirteen from CrossPlay, including the very first ones, and twelve from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel. I would like to extend my sincere thanks to the authors of both: CrossPlay laid the foundation that made this possible, and touch-licorice-apps brought many of the puzzle games and their puzzles.
 
@@ -73,6 +73,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 | [**Authority Tracker**](src/games/authoritytracker/README.md) | Two players' scores on one screen, starting at 50, with buttons for ±1, ±5 and ±10. The game ends when a score reaches 0. |
 | [**Polyomino Panic**](src/games/polyominopanic/README.md) | Holds the decks for the paper game: deals a different starting shape to each player, then flips two shapes a round from the 40-card deck until it runs out. Plotting and scoring stay on paper. |
 | [**Crown & Crest**](src/games/crowncrest/README.md) | The four dice for the two-player Crown & Crest, each with its own six faces of shields and marks: roll, then share the dice out (the roller takes one, the other player two, the roller the last). |
+| [**Sensei Duel**](src/games/senseiduel/README.md) | The move cards for the Onitama board game, base and expansion shuffled together: deals two to each player and a common card, then swaps the card each player moved with. Lies flat between two players, with one half upside down. |
 
 A game in progress is saved on every move, so it's still there after the device sleeps or the battery runs out.
 
@@ -324,6 +325,8 @@ Zork I, II and III are © Microsoft, released under the MIT licence. Sokoban's l
 Karuba Tiles draws for Karuba, a game by Rüdiger Dorn published by HABA. This project isn't affiliated with either, and its tile drawings are its own.
 
 Island Maps' layouts are the official islands of Forbidden Island, a game by Matt Leacock published by Gamewright, and fan-made islands by the players named in [its README](src/games/islandmaps/README.md). This project isn't affiliated with either.
+
+Sensei Duel deals the move cards of Onitama, a game by Shimpei Sato published by Arcane Wonders. This project isn't affiliated with either, and its card drawings are its own.
 
 Wordle and Connections are trademarks of The New York Times Company, and this project isn't affiliated with it. The firmware ships no puzzles: the device downloads them when you ask, from [mfilej/wrdl](https://github.com/mfilej/wrdl), the New York Times and [Eyefyre/NYT-Connections-Answers](https://github.com/Eyefyre/NYT-Connections-Answers). The Connections test fixture in `tests/connections/` holds a copy of that archive and is never built into the firmware.
 
