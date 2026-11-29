@@ -2,9 +2,9 @@
 
 # PocketPlay
 
-A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 36 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
+A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 37 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
 
-PocketPlay drew heavy inspiration from [CrossPlay](https://github.com/ma-r-s/crossplay), and while it has since grown to include its own unique design, games, and features, most of its games were ported from two open-source projects: thirteen from CrossPlay, including the very first ones, and eleven from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel. I would like to extend my sincere thanks to the authors of both: CrossPlay laid the foundation that made this possible, and touch-licorice-apps brought many of the puzzle games and their puzzles.
+PocketPlay drew heavy inspiration from [CrossPlay](https://github.com/ma-r-s/crossplay), and while it has since grown to include its own unique design, games, and features, most of its games were ported from two open-source projects: thirteen from CrossPlay, including the very first ones, and twelve from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel. I would like to extend my sincere thanks to the authors of both: CrossPlay laid the foundation that made this possible, and touch-licorice-apps brought many of the puzzle games and their puzzles.
 
 This entire project was also developed using Claude. Having no background in firmware development or C++, I could not have built this independently—Claude was instrumental in turning the idea into reality.
 
@@ -31,6 +31,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 | [**Queens**](src/games/queens/README.md) | 1200 logic puzzles: one queen (or, in Star Battle, two stars) in every row, column and outlined region, none touching. Six sizes from 6x6 to 10x10, with hints. |
 | [**Nonograms**](src/games/nonogram/README.md) | Picture logic puzzles, filling cells to match the row and column clues, 600 of them in four sizes, with X marks, undo and half-done puzzles kept. |
 | [**Kakuro**](src/games/kakuro/README.md) | Cross sums, filling digits so every run adds up to its clue with none repeated, 600 puzzles in three levels, with the ways to make each run shown and hints. |
+| [**Hashi**](src/games/hashi/README.md) | Join the islands with bridges so each carries its number, none cross and all are joined, 600 puzzles in three levels, with undo. |
 | [**Lights Out**](src/games/lightsout/README.md) | A 5x5 board where each tap switches a square and its neighbours. Switch them all off, in as few presses as the target, with hint and undo. |
 | [**Minesweeper**](src/games/minesweeper/README.md) | Eight by ten with ten mines. Tap to dig, hold to flag, and the first dig is always safe. |
 | [**Sokoban**](src/games/sokoban/README.md) | Push every box onto a goal, in 385 levels from five classic packs. Swipe or tap beside the player to move, with undo and your best per level. |
@@ -306,7 +307,7 @@ Deep sleep turns almost everything off, so waking runs all of this from the star
 PocketPlay builds on other people's work, each under its own licence, kept beside the code it covers:
 
 - [CrossPlay](https://github.com/ma-r-s/crossplay) by Mario Ruiz: the project that inspired PocketPlay. Several games began as ports of its games, and the font headers come from it (MIT)
-- [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel: the rules and puzzles behind Lights Out, Suguru, Sokoban, Queens, Peg Solitaire, Text Adventures, Word Ladder, Nonograms, Kakuro and Chess Puzzles (MIT)
+- [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel: the rules and puzzles behind Lights Out, Suguru, Sokoban, Queens, Peg Solitaire, Text Adventures, Word Ladder, Nonograms, Kakuro, Chess Puzzles and Hashi (MIT)
 - [Lichess puzzle database](https://database.lichess.org/#puzzles): Chess Puzzles' puzzles (CC0)
 - [Lucide](https://lucide.dev): home-page icons, the apps icon, Calculator's keys, PocketBGG's icon, and the chess pieces in Grid Gambit and Last Piece (ISC)
 - [stb_image](https://github.com/nothings/stb) by Sean Barrett: PocketBGG's cover decoding (public domain or MIT, in `src/apps/pocketbgg/third_party/LICENSE-stb.txt`)
