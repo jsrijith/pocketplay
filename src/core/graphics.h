@@ -25,6 +25,10 @@ int screenHeight();
 
 // Anything outside the screen is skipped, so callers can draw across an edge.
 void setPixel(uint8_t* frame, int x, int y, bool black);
+// True for a black pixel; anything outside the screen reads as white. For a game
+// that draws part of its screen into a scratch frame and copies it across, such as
+// turned round for a player across the table.
+bool getPixel(const uint8_t* frame, int x, int y);
 void fillRect(uint8_t* frame, int left, int top, int width, int height, bool black);
 void drawRectOutline(uint8_t* frame, int left, int top, int width, int height, int thickness);
 

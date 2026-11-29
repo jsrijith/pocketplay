@@ -29,25 +29,40 @@ int screenWidth() { return current == Orientation::Landscape ? LANDSCAPE_WIDTH :
 int screenHeight() { return current == Orientation::Landscape ? LANDSCAPE_HEIGHT : SCREEN_HEIGHT; }
 
 // Framebuffer format: 1 bit per pixel, most significant bit first, 1 = white.
-void setPixel(uint8_t* frame, int x, int y, bool black) {
+// Finds a screen position's byte and bit in the frame, or returns false off the screen.
+static bool locate(int x, int y, int& index, uint8_t& mask) {
   int panelX = 0;
   int panelY = 0;
   if (current == Orientation::Landscape) {
-    if (x < 0 || x >= LANDSCAPE_WIDTH || y < 0 || y >= LANDSCAPE_HEIGHT) return;
+    if (x < 0 || x >= LANDSCAPE_WIDTH || y < 0 || y >= LANDSCAPE_HEIGHT) return false;
     panelX = x;
     panelY = y;
   } else {
-    if (x < 0 || x >= SCREEN_WIDTH || y < 0 || y >= SCREEN_HEIGHT) return;
+    if (x < 0 || x >= SCREEN_WIDTH || y < 0 || y >= SCREEN_HEIGHT) return false;
     panelX = y;
     panelY = SCREEN_WIDTH - 1 - x;
   }
-  uint8_t& byte = frame[panelY * EInkDisplay::DISPLAY_WIDTH_BYTES + panelX / 8];
-  const auto mask = static_cast<uint8_t>(0x80 >> (panelX % 8));
+  index = panelY * EInkDisplay::DISPLAY_WIDTH_BYTES + panelX / 8;
+  mask = static_cast<uint8_t>(0x80 >> (panelX % 8));
+  return true;
+}
+
+void setPixel(uint8_t* frame, int x, int y, bool black) {
+  int index = 0;
+  uint8_t mask = 0;
+  if (!locate(x, y, index, mask)) return;
   if (black) {
-    byte &= static_cast<uint8_t>(~mask);
+    frame[index] &= static_cast<uint8_t>(~mask);
   } else {
-    byte |= mask;
+    frame[index] |= mask;
   }
+}
+
+bool getPixel(const uint8_t* frame, int x, int y) {
+  int index = 0;
+  uint8_t mask = 0;
+  if (!locate(x, y, index, mask)) return false;
+  return (frame[index] & mask) == 0;
 }
 
 void fillRect(uint8_t* frame, int left, int top, int width, int height, bool black) {
