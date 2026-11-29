@@ -19,11 +19,17 @@ enum class Change : uint8_t {
   Full,  // a new puzzle, or the last move of one
 };
 
+// Every puzzle in every bank gets a bit, in one run: bank k's start at bankStart(k).
+constexpr int bankStart(int k) { return k == 0 ? 0 : bankStart(k - 1) + kBankList[k - 1].count; }
+constexpr int kTotalPuzzles = bankStart(kBanks);
+constexpr int kMarkBytes = (kTotalPuzzles + 7) / 8;
+
 struct State {
   uint8_t bank = 2;                // Easy, as the source opens
   uint16_t index[kBanks] = {};     // the puzzle each bank is on, from 0
   uint16_t solved[kBanks] = {};    // puzzles solved in each bank
   uint16_t clean[kBanks] = {};     // of those, solved with no wrong move and no SHOW
+  uint8_t marks[kMarkBytes] = {};  // a bit for each puzzle ever solved, for the tick
   uint8_t ply = 0;                 // the next of the puzzle's moves to be made
   uint8_t mistakes = 0;
   bool shown = false;              // SHOW was used on this puzzle
@@ -39,6 +45,11 @@ struct State {
 };
 
 inline const BankDef& bankDef(const State& s) { return kBankList[s.bank]; }
+
+inline bool isMarked(const State& s, int bank, int index) {
+  const int bit = bankStart(bank) + index;
+  return (s.marks[bit / 8] >> (bit % 8)) & 1;
+}
 
 // Opens puzzle i of bank k (start), wrapping round the bank. The opponent's move is made, and
 // with keepPly a puzzle left half way is replayed to where it was.
@@ -71,6 +82,8 @@ inline bool canHelp(const State& s) { return s.ok && !s.done; }
 
 inline void finish(State& s) {
   s.done = true;
+  const int bit = bankStart(s.bank) + s.index[s.bank];
+  s.marks[bit / 8] = static_cast<uint8_t>(s.marks[bit / 8] | 1 << (bit % 8));
   if (s.solved[s.bank] < 0xFFFF) s.solved[s.bank]++;
   if (s.mistakes == 0 && !s.shown && s.clean[s.bank] < 0xFFFF) s.clean[s.bank]++;
   s.message = Message::Solved;

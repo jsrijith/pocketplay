@@ -126,13 +126,33 @@ void testResumeAndSave() {
   bad[6] = 0xFF;  // bank 0's clean count over its solved
   check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, keep), "clean over solved refused");
   std::memcpy(bad, data, SAVE_SIZE);
-  bad[SAVE_SIZE - 1] = 0;  // finished flag off with the ply at the end
+  bad[SAVE_SIZE_V1 - 1] = 0;  // finished flag off with the ply at the end
   check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, keep), "ply at the end of an open puzzle refused");
   std::memcpy(bad, data, SAVE_SIZE);
-  bad[SAVE_SIZE - 4] = 2;
-  bad[SAVE_SIZE - 1] = 0;
+  bad[SAVE_SIZE_V1 - 4] = 2;
+  bad[SAVE_SIZE_V1 - 1] = 0;
   check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, keep), "an even ply refused");
   check(keep.done && keep.bank == 1, "a refused save leaves the state alone");
+
+  // The solved puzzle is marked, and only it; the mark survives moving on and a save.
+  int marked = 0;
+  for (int k = 0; k < kBanks; k++) {
+    for (int i = 0; i < kBankList[k].count; i++) marked += isMarked(d, k, i);
+  }
+  check(marked == 1 && isMarked(d, 1, d.index[1]), "solving marks that puzzle and no other");
+  check(bankStart(kBanks) == kTotalPuzzles && bankStart(1) == kBankList[0].count, "each bank's bits follow the last");
+  std::memcpy(bad, data, SAVE_SIZE);
+  bad[SAVE_SIZE - 1] = 0xFF;
+  check(kTotalPuzzles % 8 == 0 || !unpack(SAVE_VERSION, bad, SAVE_SIZE, keep), "a bit past the last puzzle refused");
+  // Version 1, before the bits: still loads, with the puzzle finished on the board marked.
+  State old;
+  check(unpack(1, data, SAVE_SIZE_V1, old) && old.done && old.bank == 1, "a version 1 save loads");
+  int oldMarked = 0;
+  for (int k = 0; k < kBanks; k++) {
+    for (int i = 0; i < kBankList[k].count; i++) oldMarked += isMarked(old, k, i);
+  }
+  check(oldMarked == 1 && isMarked(old, 1, old.index[1]), "marking only the puzzle finished on its board");
+  check(!unpack(1, data, SAVE_SIZE, keep) && !unpack(SAVE_VERSION, data, SAVE_SIZE_V1, keep), "each version needs its own size");
 }
 
 void testSpecialMoves() {

@@ -32,6 +32,7 @@ Only well-tried puzzles are in the banks: each was played at least 1000 times an
 - Tap one of your pieces to pick it up, and it's framed. Then tap the square to move it to. Tap the framed piece again, or anywhere off the board, to put it down. Tap another of your pieces to pick that one up instead.
 - White pieces are outlines and black ones solid. Dark squares have an inner frame.
 - The capsule says whose move it is. The line under it shows the bank, the puzzle's number and rating, and how many puzzles you've solved in this bank.
+- A puzzle you've solved before has a tick at the right of the capsule when you come back to it.
 - `HINT` frames the piece to move with a double frame. A second `HINT` frames its square too.
 - `SHOW` makes the move for you.
 - Once the line is over, the capsule turns black with `SOLVED!`. The line under the board says how it went (`FIRST TRY`, how many wrong moves, or `WITH HELP` if you used `SHOW`) and the puzzle's themes, such as `FORK` or `BACK RANK MATE`. A hint doesn't stop a solve counting as first try.
@@ -41,7 +42,7 @@ Only well-tried puzzles are in the banks: each was played at least 1000 times an
 
 ## Saves
 
-`chesspuzzles` in `/.pocketplay/` holds your bank, your place in every bank, how many you've solved in each (and how many first try), and how far into the open puzzle you are, with its wrong moves. It's written after every move, so sleep or a flat battery brings back the same position.
+`chesspuzzles` in `/.pocketplay/` holds your bank, your place in every bank, how many you've solved in each (and how many first try), how far into the open puzzle you are, with its wrong moves, and which puzzles you've solved, for the tick. It's written after every move, so sleep or a flat battery brings back the same position. Puzzles solved before the update that started keeping them aren't ticked, except one finished on the board.
 
 ## Credits
 

@@ -29,11 +29,12 @@ size_t pack(const State& state, uint8_t* out) {
   out[at++] = state.mistakes;
   out[at++] = state.shown ? 1 : 0;
   out[at++] = state.done ? 1 : 0;
+  for (int i = 0; i < kMarkBytes; i++) out[at++] = state.marks[i];
   return at;
 }
 
 bool unpack(uint8_t version, const uint8_t* in, size_t size, State& state) {
-  if (version != SAVE_VERSION || size != SAVE_SIZE) return false;
+  if (version == 1 ? size != SAVE_SIZE_V1 : (version != SAVE_VERSION || size != SAVE_SIZE)) return false;
   State s;
   size_t at = 0;
   const uint8_t bank = in[at++];
@@ -49,6 +50,11 @@ bool unpack(uint8_t version, const uint8_t* in, size_t size, State& state) {
   const uint8_t shown = in[at++];
   const uint8_t done = in[at++];
   if (shown > 1 || done > 1) return false;
+  if (version == SAVE_VERSION) {
+    for (int i = 0; i < kMarkBytes; i++) s.marks[i] = in[SAVE_SIZE_V1 + i];
+    // The bits past the last puzzle are never set.
+    if (kTotalPuzzles % 8 != 0 && (s.marks[kMarkBytes - 1] >> (kTotalPuzzles % 8)) != 0) return false;
+  }
   if (!start(s, bank, s.index[bank])) return false;
   // Your moves come at odd plies, so a puzzle under way is at one; a finished one is past the end.
   const int n = s.puzzle.moveCount;
@@ -57,7 +63,11 @@ bool unpack(uint8_t version, const uint8_t* in, size_t size, State& state) {
   s.mistakes = mistakes;
   s.shown = shown == 1;
   s.done = done == 1;
-  if (s.done) s.message = Message::Solved;
+  if (s.done) {
+    s.message = Message::Solved;
+    const int bit = bankStart(bank) + s.index[bank];
+    s.marks[bit / 8] = static_cast<uint8_t>(s.marks[bit / 8] | 1 << (bit % 8));
+  }
   state = s;
   return true;
 }

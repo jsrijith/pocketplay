@@ -28,6 +28,7 @@ constexpr int GAP = 12;
 constexpr int INNER_WIDTH = SCREEN_WIDTH - 2 * MARGIN;
 constexpr int STATUS_TOP = ui::CONTENT_TOP;
 constexpr int STATUS_HEIGHT = 44;
+constexpr int TICK = 20;  // the tick on a puzzle solved before
 constexpr int RECORD_TOP = STATUS_TOP + STATUS_HEIGHT + 4;
 constexpr int RECORD_HEIGHT = 26;
 constexpr int SQ = 52;
@@ -198,7 +199,12 @@ class ChessPuzzles final : public Game {
     } else {
       drawRectOutline(frame, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, 2);
     }
-    drawTextInBox(frame, Font::Size20, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, text, !solid);
+    // A tick on a puzzle solved before, met again unsolved. The text centres in the room left
+    // of it.
+    const bool ticked = state_.ok && !solid && cp::isMarked(state_, state_.bank, state_.index[state_.bank]);
+    const int textRoom = ticked ? INNER_WIDTH - TICK - 20 : INNER_WIDTH;
+    drawTextInBox(frame, Font::Size20, MARGIN, STATUS_TOP, textRoom, STATUS_HEIGHT, text, !solid);
+    if (ticked) ui::drawTick(frame, MARGIN + INNER_WIDTH - 12 - TICK, STATUS_TOP + (STATUS_HEIGHT - TICK) / 2, TICK);
   }
 
   void drawRecord(uint8_t* frame) const {
