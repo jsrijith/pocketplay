@@ -178,6 +178,32 @@ void drawDimmedPill(uint8_t* frame, int left, int top, int width, const char* la
   drawTextInBox(frame, font, left, top, width, height, label);
 }
 
+namespace {
+
+// A 3 px stroke from (x0, y0) to (x1, y1): a 3 x 3 square stamped at every step.
+void stroke(uint8_t* frame, int x0, int y0, int x1, int y1, bool black) {
+  const int dx = x1 - x0;
+  const int dy = y1 - y0;
+  const int ax = dx < 0 ? -dx : dx;
+  const int ay = dy < 0 ? -dy : dy;
+  const int steps = ax > ay ? ax : ay;
+  for (int i = 0; i <= steps; i++) {
+    const int x = steps == 0 ? x0 : x0 + dx * i / steps;
+    const int y = steps == 0 ? y0 : y0 + dy * i / steps;
+    fillRect(frame, x - 1, y - 1, 3, 3, black);
+  }
+}
+
+}  // namespace
+
+void drawTick(uint8_t* frame, int left, int top, int size, bool black) {
+  // The short arm down to the corner, then the long arm up to the right.
+  const int cornerX = left + size * 2 / 5;
+  const int cornerY = top + size * 17 / 20;
+  stroke(frame, left + 1 + size / 10, top + size * 11 / 20, cornerX, cornerY, black);
+  stroke(frame, cornerX, cornerY, left + size - 2, top + 1 + size / 6, black);
+}
+
 void drawRow(uint8_t* frame, int top, const char* label, const uint8_t* icon, int height) {
   drawRectOutline(frame, MARGIN, top, ROW_WIDTH, height, HAIRLINE);
   drawTextLeft(frame, Font::Size20, MARGIN + ROW_TEXT_INSET, top, height, label);

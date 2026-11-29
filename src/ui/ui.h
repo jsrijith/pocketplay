@@ -69,6 +69,10 @@ void drawPill(uint8_t* frame, int left, int top, int width, const char* label, b
 // label still black, because type can't be drawn grey.
 void drawDimmedPill(uint8_t* frame, int left, int top, int width, const char* label, int height = PILL_HEIGHT);
 
+// A check mark in a size x size box, with a 3 px stroke: the mark for something done, such as
+// a puzzle solved before. Text is ASCII only, so it's drawn.
+void drawTick(uint8_t* frame, int left, int top, int size, bool black = true);
+
 // A list row: the label on the left and a 32 px icon (or none) on the right.
 void drawRow(uint8_t* frame, int top, const char* label, const uint8_t* icon, int height = ROW_HEIGHT);
 
