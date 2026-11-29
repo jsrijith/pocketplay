@@ -253,6 +253,56 @@ void testFlow() {
   check(s.place[3] == 0, "and Down from 200 to puzzle 1");
 }
 
+// Solving marks that puzzle and no other; the marks survive NEXT and a save, and a
+// version 1 save, from before they were kept, still loads with nothing marked.
+void testSolvedBits() {
+  State s;
+  s.bank = 2;
+  s.place[2] = 13;
+  loadPuzzle(s);
+  uint8_t sol[kMaxCells];
+  solutionOf(s, sol);
+  int last = -1;
+  for (int i = 0; i < cellCount(s); i++) {
+    if (isGiven(s, i) || s.cells[i] == sol[i]) continue;
+    if (last >= 0) {
+      select(s, last);
+      setCell(s, sol[last]);
+    }
+    last = i;
+  }
+  check(!isDone(s, 2, 13), "not marked before the last digit");
+  select(s, last);
+  check(setCell(s, sol[last]) == Change::Solved && isDone(s, 2, 13), "the last digit marks it");
+  int marked = 0;
+  for (int b = 0; b < kBanks; b++) {
+    for (int p = 0; p < kBankPuzzles; p++) marked += isDone(s, b, p);
+  }
+  check(marked == 1, "and only it");
+  s.place[2] = 14;
+  loadPuzzle(s);
+  check(isDone(s, 2, 13) && !isDone(s, 2, 14), "moving on keeps the mark");
+
+  uint8_t data[SAVE_MAX];
+  const size_t size = pack(s, data);
+  check(size == SAVE_HEADER + 49, "a 7x7 save is the header, with the marks, and 49 cells");
+  State back;
+  check(unpack(SAVE_VERSION, data, size, back) && isDone(back, 2, 13) && !isDone(back, 2, 14), "the marks round-trip");
+
+  // The same game as version 1 wrote it: no marks between check and the cells.
+  uint8_t v1[SAVE_MAX];
+  std::memcpy(v1, data, SAVE_HEADER_V1);
+  std::memcpy(v1 + SAVE_HEADER_V1, data + SAVE_HEADER, size - SAVE_HEADER);
+  const size_t v1Size = size - (SAVE_HEADER - SAVE_HEADER_V1);
+  State old;
+  check(unpack(1, v1, v1Size, old) && old.bank == 2 && old.place[2] == 14 && !isDone(old, 2, 13),
+        "a version 1 save loads, with nothing marked");
+  check(std::memcmp(old.cells, s.cells, sizeof(s.cells)) == 0, "and its grid");
+  State t;
+  check(!unpack(1, data, size, t), "a version 2 save read as version 1 is refused");
+  check(!unpack(SAVE_VERSION, v1, v1Size, t), "a version 1 save read as version 2 is refused");
+}
+
 void testSave() {
   State s;
   s.bank = 1;
@@ -317,6 +367,8 @@ void testSave() {
   const size_t doneSize = pack(done, data);
   State reloaded;
   check(unpack(SAVE_VERSION, data, doneSize, reloaded) && reloaded.solved, "a solved grid reloads solved");
+  check(isDone(reloaded, 0, 0), "and marked solved");
+  testSolvedBits();
 }
 
 }  // namespace

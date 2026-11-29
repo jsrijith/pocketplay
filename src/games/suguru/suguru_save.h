@@ -5,13 +5,16 @@
 
 #include "suguru_flow.h"
 
-// Suguru as bytes, with no screen or card. The save is your place in every bank and
-// the grid of the puzzle on the board. Regions and givens aren't saved: they come from
-// the bank. The selected cell isn't saved either.
+// Suguru as bytes, with no screen or card. The save is your place in every bank, the
+// puzzles you've solved in each, and the grid of the puzzle on the board. Regions and
+// givens aren't saved: they come from the bank. The selected cell isn't saved either.
 namespace suguru {
 
-constexpr uint8_t SAVE_VERSION = 1;
-constexpr size_t SAVE_HEADER = 2 + kBanks;  // bank, place per bank, check
+// Version 2 added the solved puzzles, a bit each. Version 1, without them, still loads,
+// with nothing marked.
+constexpr uint8_t SAVE_VERSION = 2;
+constexpr size_t SAVE_HEADER_V1 = 2 + kBanks;                           // bank, place per bank, check
+constexpr size_t SAVE_HEADER = SAVE_HEADER_V1 + kBanks * kDoneBytes;    // then the solved bits
 constexpr size_t SAVE_MAX = SAVE_HEADER + kMaxCells;
 
 size_t pack(const State& state, uint8_t* out);

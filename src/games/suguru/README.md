@@ -35,11 +35,12 @@ Each bank runs from its easiest puzzle to its hardest.
 - `NEXT`, or the Down button, goes to the next puzzle in the bank, and the Up button to the one before. Both wrap round at the ends of the bank.
 - `BANK` moves to the next bank, at the puzzle you were on there. A grid you'd half filled in another bank starts again empty.
 - The capsule under the header shows the bank and puzzle, such as `6X6 MEDIUM   12/200`. It turns black and says `SOLVED` once you finish, and `NEXT` gives you the next puzzle.
+- A puzzle you've solved before has a tick at the right of the capsule when you come back to it.
 - `BACK` in the header returns to the home page. The puzzle is kept, so you can finish it later.
 
 ## Saves
 
-`suguru` in `/.pocketplay/` holds the bank you're in, your place in every bank, whether check is on, and the numbers on the board. It's written on every change, so sleep or a flat battery brings back the same grid. It isn't erased when you solve a puzzle, because it's also your place in the banks.
+`suguru` in `/.pocketplay/` holds the bank you're in, your place in every bank, which puzzles you've solved, whether check is on, and the numbers on the board. It's written on every change, so sleep or a flat battery brings back the same grid. It isn't erased when you solve a puzzle, because it's also your place in the banks. Puzzles solved before the update that started keeping them aren't marked, except one that was solved on the board.
 
 ## Credits
 

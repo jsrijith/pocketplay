@@ -25,6 +25,7 @@ constexpr Bank kBankList[kBanks] = {
 };
 
 constexpr int kNoCell = -1;
+constexpr int kDoneBytes = (kBankPuzzles + 7) / 8;  // 25
 
 enum class Message : uint8_t { Help, CellFirst, Given };
 
@@ -39,6 +40,7 @@ enum class Change : uint8_t {
 struct State {
   uint8_t bank = 0;
   uint8_t place[kBanks] = {};  // each bank's puzzle, 0-based
+  uint8_t done[kBanks][kDoneBytes] = {};  // the puzzles solved, a bit each
   bool check = true;           // cross the cells that break a rule
   Puzzle puzzle;
   uint8_t cells[kMaxCells] = {};
@@ -46,6 +48,13 @@ struct State {
   bool solved = false;
   Message message = Message::Help;
 };
+
+inline bool isDone(const State& s, int bank, int puzzle) { return (s.done[bank][puzzle / 8] >> (puzzle % 8)) & 1; }
+
+// The puzzle on the board is solved: its bit goes on, and stays when you move on.
+inline void markDone(State& s) {
+  s.done[s.bank][s.place[s.bank] / 8] |= static_cast<uint8_t>(1 << (s.place[s.bank] % 8));
+}
 
 // The puzzle at the state's bank and place, with only its givens filled. Every bank
 // line parses (tests/suguru/ checks), so the empty grid is only a safety net.
@@ -94,6 +103,7 @@ inline Change setCell(State& s, uint8_t d) {
   s.message = Message::Help;
   if (solved(s.puzzle, s.cells)) {
     s.solved = true;
+    markDone(s);
     return Change::Solved;
   }
   return Change::Move;
