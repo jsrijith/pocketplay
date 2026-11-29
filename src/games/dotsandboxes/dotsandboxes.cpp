@@ -1,5 +1,6 @@
 // Dots and Boxes, ported from davozola's CrossPlay fork (BoxesActivity.cpp), against
-// the computer at three levels or a second player on the same screen.
+// the computer at three levels, a second player on the same screen, or a second
+// Sticky nearby.
 #include "dotsandboxes.h"
 
 #include <Arduino.h>
@@ -8,12 +9,16 @@
 #include <cstdio>
 
 #include "core/graphics.h"
+#include "core/link/match.h"
+#include "core/link/name.h"
 #include "core/storage.h"
 #include "core/text.h"
 #include "dotsandboxes_flow.h"
 #include "dotsandboxes_icon.h"
 #include "dotsandboxes_layout.h"
+#include "dotsandboxes_link.h"
 #include "dotsandboxes_save.h"
+#include "ui/link/link_screens.h"
 #include "ui/ui.h"
 
 namespace {
@@ -70,7 +75,7 @@ Font fitting(const char* text, int width) {
   return Font::Size14;
 }
 
-class DotsAndBoxes final : public Game {
+class DotsAndBoxes final : public Game, public linkplay::MatchHost {
  public:
   const char* name() const override { return "DOTS AND BOXES"; }
   const uint8_t* icon() const override { return dotsandboxesIcon::ICON; }
@@ -83,19 +88,27 @@ class DotsAndBoxes final : public Game {
       loaded_ = true;
     }
     screen_ = Screen::Menu;
+    notice_ = nullptr;
   }
 
   TapResult onTap(int x, int y) override {
+    if (link_.ownsScreen()) return tapMatchScreen(x, y);
+    if (link_.active() && ui::isOnBack(x, y)) {
+      link_.leave();  // tells them, and onLinkEnded() goes back to the menu
+      return TapResult::RedrawFull;
+    }
     if (ui::isOnBack(x, y)) {
       if (screen_ == Screen::Menu) return TapResult::Leave;
       screen_ = Screen::Menu;
       return TapResult::Redraw;
     }
-    return screen_ == Screen::Menu ? tapMenu(x, y) : tapBoard(x, y);
+    if (screen_ == Screen::Menu) return tapMenu(x, y);
+    return link_.active() ? tapNearby(x, y) : tapBoard(x, y);
   }
 
   // The computer's line, one per call and a beat after the last, so each is seen.
   bool update() override {
+    if (link_.active()) return link_.update(millis());
     if (screen_ != Screen::Board || !started_ || !bx::computerToMove(match_)) return false;
     const unsigned long now = millis();
     if (now - lastMoveMs_ < BEAT_MS) return false;
@@ -106,12 +119,21 @@ class DotsAndBoxes final : public Game {
     return true;
   }
 
+  // Looking for a player, or a match going on.
+  bool busy() const override { return link_.keepAwake(); }
+
   void draw(uint8_t* frame) override {
+    if (link_.ownsScreen()) {
+      linkui::draw(frame, link_, TITLE, headline());
+      return;
+    }
     if (screen_ == Screen::Menu) {
       drawMenu(frame);
     } else {
       drawBoard(frame);
     }
+    // So the finished board is held on screen from when it was drawn.
+    if (link_.active()) link_.notePainted(millis());
   }
 
   bool saveFailed() const override { return gameFailed_ || recordFailed_; }
@@ -121,8 +143,105 @@ class DotsAndBoxes final : public Game {
     if (recordFailed_) saveRecord();
   }
 
+  // --- linkplay::MatchHost ---
+
+  // Whoever draws first is seat 1 and sets the board size from their own BOARD
+  // choice; the other waits for the first line to learn it (see nextSeat()).
+  void onMatchStart(bool goesFirst) override {
+    seat_ = bx::nextSeat(net_, seat_, goesFirst);
+    if (seat_ == 1) {
+      bx::startNearby(net_, bx::kBoardSides[record_.options.board]);
+    } else {
+      bx::waitForFirstLine(net_);
+    }
+    sent_ = 0;
+    screen_ = Screen::Board;
+  }
+
+  // Kept only if it's our game with a turn of theirs added, so a damaged or foreign
+  // packet can't put an impossible board on screen.
+  bool takeOpponentState() override {
+    bx::LinkState incoming;
+    if (!play_.takeOpponent(incoming)) return false;
+    bx::Match next;
+    if (!bx::isNextMove(net_, incoming, seat_, next)) {
+      Serial.println("Dots and Boxes: lines from the other device didn't check out, so they're ignored");
+      return false;
+    }
+    net_ = next;
+    sent_ = net_.count;
+    return true;
+  }
+
+  // Over once the last line is sent: until SUBMIT it can still be undone.
+  bool matchGameOver() const override { return bx::sideKnown(net_) && bx::finished(net_) && net_.count == sent_; }
+
+  // Nearby games aren't counted, so the final board just stays until ANOTHER GAME?.
+  void onMatchEnded() override {}
+
+  void onLinkEnded() override {
+    screen_ = Screen::Menu;
+    bx::waitForFirstLine(net_);  // so the next match takes its first seat from the coin toss
+    sent_ = 0;
+  }
+
  private:
   bool inProgress() const { return started_ && !bx::finished(match_); }
+
+  // --- Nearby ---
+
+  const char* headline() const {
+    if (!bx::sideKnown(net_) || !bx::finished(net_)) return TITLE;
+    const int mine = net_.board.score[seat_];
+    const int theirs = net_.board.score[3 - seat_];
+    return mine > theirs ? "YOU WIN" : mine < theirs ? "THEY WIN" : "A DRAW";
+  }
+
+  TapResult tapMatchScreen(int x, int y) {
+    switch (linkui::tapAt(link_, x, y)) {
+      case linkui::Tap::PlayAgain:
+        link_.proposeRematch();
+        return TapResult::Redraw;
+      case linkui::Tap::Leave:
+        link_.leave();
+        return TapResult::RedrawFull;
+      case linkui::Tap::Nothing:
+        return TapResult::Nothing;
+    }
+    return TapResult::Nothing;
+  }
+
+  // Your own game stays saved as it is, and is offered again when the match ends.
+  TapResult enterNearby() {
+    bx::waitForFirstLine(net_);
+    seat_ = 1;
+    sent_ = 0;
+    if (!link_.enter(linkplay::GameId::DotsAndBoxes, linkplay::deviceName())) {
+      notice_ = "THE RADIO WOULDN'T START. TRY AGAIN.";
+      return TapResult::Redraw;
+    }
+    notice_ = nullptr;
+    return TapResult::Redraw;
+  }
+
+  // Lines are held on this Sticky until SUBMIT, and UNDO takes back only those.
+  TapResult tapNearby(int x, int y) {
+    const bool yourTurn = link_.yourTurn();
+    if (lay::undoPill().contains(x, y)) {
+      if (!yourTurn || !bx::undoPending(net_, sent_)) return TapResult::Nothing;
+      return TapResult::Redraw;
+    }
+    if (lay::newGamePill().contains(x, y)) {
+      if (!yourTurn || !bx::canSubmit(net_, sent_, seat_)) return TapResult::Nothing;
+      if (!play_.play(bx::toLink(net_))) return TapResult::Nothing;
+      sent_ = net_.count;
+      return TapResult::Redraw;
+    }
+    if (!yourTurn || !bx::canDraw(net_, seat_)) return TapResult::Nothing;
+    const int line = lay::grid(net_.side).lineAt(net_.board, x, y);
+    if (line < 0 || bx::record(net_, line) < 0) return TapResult::Nothing;
+    return TapResult::Redraw;
+  }
 
   // --- The menu ---
 
@@ -166,6 +285,12 @@ class DotsAndBoxes final : public Game {
     } else {
       drawFilledRow(frame, lay::lowerRow(), "PLAY");
     }
+    const bx::Rect nearby = lay::nearbyRow(inProgress());
+    ui::drawRow(frame, nearby.y, "PLAY NEARBY", nullptr);
+    if (notice_ != nullptr) {
+      drawTextInBox(frame, Font::Size14, lay::kSide, nearby.y - 8 - lay::kNoticeHeight, lay::kBodyWidth, lay::kNoticeHeight,
+                    notice_);
+    }
   }
 
   // The likeliest tap, filled, as Checkers' menu has it.
@@ -175,6 +300,8 @@ class DotsAndBoxes final : public Game {
   }
 
   TapResult tapMenu(int x, int y) {
+    if (lay::nearbyRow(inProgress()).contains(x, y)) return enterNearby();
+    notice_ = nullptr;
     for (int i = 0; i < lay::kChoices; ++i) {
       if (!lay::choiceRow(i).contains(x, y)) continue;
       bx::Options& o = record_.options;
@@ -262,11 +389,16 @@ class DotsAndBoxes final : public Game {
   }
 
   const char* sideName(uint8_t player) const {
+    if (link_.active()) return player == seat_ ? "YOU" : "THEM";
     if (bx::twoPlayers(match_)) return player == 1 ? "PLAYER 1" : "PLAYER 2";
     return player == bx::kYou ? "YOU" : "COMPUTER";
   }
 
   void status(char* out, size_t size) const {
+    if (link_.active()) {
+      nearbyStatus(out, size);
+      return;
+    }
     const bx::Board& b = match_.board;
     if (bx::finished(match_)) {
       const int one = b.score[1];
@@ -296,18 +428,59 @@ class DotsAndBoxes final : public Game {
     }
   }
 
+  void nearbyStatus(char* out, size_t size) const {
+    if (!bx::sideKnown(net_)) {
+      snprintf(out, size, "WAITING FOR THE FIRST LINE");
+      return;
+    }
+    const bx::Board& b = net_.board;
+    if (bx::finished(net_) && net_.count == sent_) {
+      const int mine = b.score[seat_];
+      const int theirs = b.score[3 - seat_];
+      if (mine == theirs) {
+        snprintf(out, size, "A DRAW, %d ALL", mine);
+      } else {
+        snprintf(out, size, "%s, %d TO %d", mine > theirs ? "YOU WIN" : "THEY WIN", mine > theirs ? mine : theirs,
+                 mine > theirs ? theirs : mine);
+      }
+    } else if (!link_.yourTurn()) {
+      snprintf(out, size, "THEIR LINE");
+    } else if (bx::canSubmit(net_, sent_, seat_)) {
+      snprintf(out, size, "TAP SUBMIT, OR UNDO TO CHANGE");
+    } else if (net_.count > sent_) {
+      snprintf(out, size, "YOUR SQUARE: DRAW AGAIN");
+    } else {
+      snprintf(out, size, "YOUR LINE");
+    }
+  }
+
+  // How a side's squares and mark look: yours solid, the other grey. Solo, player 1
+  // is solid, as the source has it.
+  uint8_t styleOf(uint8_t player) const {
+    if (!link_.active()) return player;
+    return player == seat_ ? 1 : 2;
+  }
+
   void drawBoard(uint8_t* frame) {
     ui::drawBand(frame, TITLE, nullptr, true);
-    const bx::Board& b = match_.board;
-    const lay::Grid g = lay::grid(match_.side);
-    const bool over = bx::finished(match_);
+    const bool nearby = link_.active();
+    const bx::Match& m = nearby ? net_ : match_;
+    const bx::Board& b = m.board;
+    // The game ends for real once the last line is sent; until then it can be undone.
+    const bool over = bx::sideKnown(m) && bx::finished(m) && (!nearby || net_.count == sent_);
+    if (!bx::sideKnown(m)) {
+      drawScores(frame, b, false);
+      drawStatusAndPills(frame, over);
+      return;
+    }
+    const lay::Grid g = lay::grid(m.side);
 
     // Owned squares first, so the lines sit on top of them.
     // Inset a fifth of a square, so the lines stay clear and a full board isn't a slab of black.
     const int inset = g.cell / 5;
     for (int box = 0; box < b.w * b.h; ++box) {
       if (b.owner[box] == 0) continue;
-      mark(frame, g.dotX(box % b.w) + inset, g.dotY(box / b.w) + inset, g.cell - 2 * inset, b.owner[box]);
+      mark(frame, g.dotX(box % b.w) + inset, g.dotY(box / b.w) + inset, g.cell - 2 * inset, styleOf(b.owner[box]));
     }
 
     const int across = b.across();
@@ -316,7 +489,14 @@ class DotsAndBoxes final : public Game {
       const int k = isAcross ? line : line - across;
       const int x = g.dotX(isAcross ? k % b.w : k % (b.w + 1));
       const int y = g.dotY(isAcross ? k / b.w : k / (b.w + 1));
-      if (b.line[line]) {
+      if (b.line[line] && nearby && isPending(line)) {
+        // Drawn but not yet sent: dark grey, the weight of a real line.
+        if (isAcross) {
+          darkGrey(frame, x, y - 4, g.cell, 8);
+        } else {
+          darkGrey(frame, x - 4, y, 8, g.cell);
+        }
+      } else if (b.line[line]) {
         // The last line drawn is heavier, so the computer's can be found.
         const int weight = line == b.last ? 10 : 6;
         if (isAcross) {
@@ -336,20 +516,45 @@ class DotsAndBoxes final : public Game {
       for (int col = 0; col <= b.w; ++col) disc(frame, g.dotX(col), g.dotY(row), lay::kDotRadius);
     }
 
-    // Each side's mark, name and squares, the side to move underlined.
+    drawScores(frame, b, !over);
+    drawStatusAndPills(frame, over);
+  }
+
+  bool isPending(int line) const {
+    for (int i = sent_; i < net_.count; ++i) {
+      if (net_.lines[i] == line) return true;
+    }
+    return false;
+  }
+
+  // Half the dots of one in four's grey, then the other half: a dark grey.
+  static void darkGrey(uint8_t* frame, int left, int top, int width, int height) {
+    for (int y = top; y < top + height; y++) {
+      for (int x = left; x < left + width; x++) {
+        if ((x + y) % 2 == 0) setPixel(frame, x, y, true);
+      }
+    }
+  }
+
+  // Each side's mark, name and squares, the side to move underlined. Nearby, you're on
+  // the left.
+  void drawScores(uint8_t* frame, const bx::Board& b, bool underline) {
     for (int i = 0; i < 2; ++i) {
-      const uint8_t player = static_cast<uint8_t>(i + 1);
+      const uint8_t player = link_.active() ? static_cast<uint8_t>(i == 0 ? seat_ : 3 - seat_) : static_cast<uint8_t>(i + 1);
       const bx::Rect r = lay::scoreHalf(i);
       const int box = r.h - 8;
-      mark(frame, r.x + 2, r.y + box / 2 - 15, 30, player);
+      mark(frame, r.x + 2, r.y + box / 2 - 15, 30, styleOf(player));
       ui::drawTextLeft(frame, Font::Size14, r.x + 44, r.y, box, sideName(player));
       char count[8];
       snprintf(count, sizeof(count), "%d", b.score[player]);
       const int cap = capHeight(Font::Size30);
       drawText(frame, Font::Size30, r.x + r.w - 4, r.y + (box - cap) / 2 + cap, count, Align::Right);
-      if (!over && b.turn == player) fillRect(frame, r.x, r.y + r.h - 4, r.w, 4, true);
+      const bool toMove = link_.active() ? (player == seat_) == link_.yourTurn() : b.turn == player;
+      if (underline && toMove) fillRect(frame, r.x, r.y + r.h - 4, r.w, 4, true);
     }
+  }
 
+  void drawStatusAndPills(uint8_t* frame, bool over) {
     // The status capsule: outlined while it changes every line, solid at the end.
     char text[64];
     status(text, sizeof(text));
@@ -363,14 +568,23 @@ class DotsAndBoxes final : public Game {
       drawTextInBox(frame, font, s.x, s.y, s.w, s.h, text);
     }
 
+    const bool nearby = link_.active();
+    const bool yourTurn = nearby && link_.yourTurn();
+    const bool canUndo = nearby ? yourTurn && bx::canUndoPending(net_, sent_) : bx::canUndo(match_);
     const bx::Rect u = lay::undoPill();
-    if (bx::canUndo(match_)) {
+    if (canUndo) {
       ui::drawPill(frame, u.x, u.y, u.w, "UNDO", false);
     } else {
       ui::drawDimmedPill(frame, u.x, u.y, u.w, "UNDO");
     }
     const bx::Rect n = lay::newGamePill();
-    ui::drawPill(frame, n.x, n.y, n.w, over ? "PLAY AGAIN" : "NEW GAME", true);
+    if (!nearby) {
+      ui::drawPill(frame, n.x, n.y, n.w, over ? "PLAY AGAIN" : "NEW GAME", true);
+    } else if (yourTurn && bx::canSubmit(net_, sent_, seat_)) {
+      ui::drawPill(frame, n.x, n.y, n.w, "SUBMIT", true);
+    } else {
+      ui::drawDimmedPill(frame, n.x, n.y, n.w, "SUBMIT");
+    }
   }
 
   // --- Saving ---
@@ -420,6 +634,14 @@ class DotsAndBoxes final : public Game {
   }
 
   bx::Match match_;
+  // A game with a second Sticky: its own board, never saved, so your game here is kept.
+  // The Play outlives the Match that uses it, so it comes first.
+  linkplay::Play<bx::LinkState> play_;
+  linkplay::Match link_{play_, *this};
+  bx::Match net_;
+  uint8_t seat_ = 1;  // 1 draws first
+  int sent_ = 0;      // net_'s lines the other Sticky has; the rest wait for SUBMIT
+  const char* notice_ = nullptr;
   bx::Record record_;
   bx::Rng rng_;
   Screen screen_ = Screen::Menu;

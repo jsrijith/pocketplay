@@ -56,7 +56,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 | [**Yacht Dice**](src/games/yachtdice/README.md) | Five dice, three rolls a turn and a scorecard of thirteen boxes, against the computer or a second Sticky nearby. |
 | [**Connect Four**](src/games/connectfour/README.md) | Drop discs against the computer to get four in a line, across, up or on a diagonal. |
 | [**Reversi**](src/games/reversi/README.md) | Trap the other colour between two of yours and turn it over, on an 8x8 or 6x6 board, against the computer at four levels or a second player on the same screen, with undo. |
-| [**Dots and Boxes**](src/games/dotsandboxes/README.md) | Take turns drawing lines between dots and claim every square you close, on boards from 3x3 to 6x6, against the computer at three levels or a second player on the same screen, with undo. |
+| [**Dots and Boxes**](src/games/dotsandboxes/README.md) | Take turns drawing lines between dots and claim every square you close, on boards from 3x3 to 6x6, against the computer at three levels, a second player on the same screen, or a second Sticky nearby, with undo. |
 | [**Checkers**](src/games/checkers/README.md) | English draughts against the computer, or against a second Sticky nearby. Taking is compulsory, and the pieces that can move are marked. |
 | [**Sea Battle**](src/games/seabattle/README.md) | Hide five ships on a 10x10 grid and take turns firing at the other fleet, against the computer or a second Sticky nearby. |
 | [**Tic Tac Toe**](src/games/tictactoe/README.md) | Two players on one device, or against a second Sticky nearby. |

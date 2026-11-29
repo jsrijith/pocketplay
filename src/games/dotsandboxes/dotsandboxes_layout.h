@@ -42,6 +42,15 @@ inline Rect upperRow() {
   return {kRowMargin, kBottom - 2 * kRowHeight - kRowGap, kScreenWidth - 2 * kRowMargin, kRowHeight};
 }
 
+// PLAY NEARBY, above PLAY, or above RESUME and NEW GAME; a notice above it says why
+// the radio didn't start.
+inline Rect nearbyRow(bool resumeShown) {
+  const int rowsBelow = resumeShown ? 2 : 1;
+  return {kRowMargin, kBottom - (rowsBelow + 1) * kRowHeight - rowsBelow * kRowGap, kScreenWidth - 2 * kRowMargin,
+          kRowHeight};
+}
+constexpr int kNoticeHeight = 26;
+
 // --- The board: the dots under the warning line, the score, the status, then UNDO and NEW GAME ---
 
 constexpr int kDotRadius = 7;
