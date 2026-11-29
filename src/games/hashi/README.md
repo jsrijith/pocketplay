@@ -35,6 +35,7 @@ Easy puzzles need only counting the bridges an island can still take. Medium one
 - `NEXT`, or the Down button, goes to the next puzzle, and the Up button to the one before. Both wrap round at the ends. Only the puzzle on screen keeps its bridges, so moving away from one starts it fresh.
 - `MORE` lists the three levels with how many of each you've solved; tap one to play it, at the puzzle you were on there. It also has `PREVIOUS` and `HOW TO PLAY`.
 - Once solved, the capsule turns black and the board stays as it is: `NEXT` for another.
+- A puzzle you've solved before has a tick at the right of the capsule when you come back to it.
 - `BACK` returns to the board from a page, or to the home page from the board.
 
 ## Saves

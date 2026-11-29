@@ -28,6 +28,7 @@ constexpr int MESSAGE_TOP = hs::kGridTop + hs::kGridSide + 8;
 constexpr int MESSAGE_HEIGHT = 28;
 constexpr int BUTTON_TOP = SCREEN_HEIGHT - MARGIN - ui::PILL_HEIGHT;
 constexpr int BUTTONS = 4;
+constexpr int TICK = 20;  // the tick on a puzzle solved before
 constexpr int BUTTON_GAP = 8;
 constexpr int HALF_WIDTH = (INNER_WIDTH - GAP) / 2;
 static_assert(hs::kScreenWidth == SCREEN_WIDTH, "the layout's screen is the panel's");
@@ -152,7 +153,13 @@ class Hashi final : public Game {
       std::snprintf(text, sizeof(text), "%s   %d/%d", label, number, hs::kBankPuzzles);
       drawRectOutline(frame, MARGIN, hs::kStatusTop, INNER_WIDTH, hs::kStatusHeight, 2);
     }
-    drawTextInBox(frame, Font::Size20, MARGIN, hs::kStatusTop, INNER_WIDTH, hs::kStatusHeight, text, !won);
+    // A tick on a puzzle solved before, met again unsolved. The text centres in the room
+    // left of it, a cut smaller if it has to be.
+    const bool ticked = !won && hs::isDone(state_, state_.level, state_.place[state_.level]);
+    const int textRoom = ticked ? INNER_WIDTH - TICK - 20 : INNER_WIDTH;
+    const Font capsuleFont = ticked ? (textWidth(Font::Size20, text) <= textRoom - 8 ? Font::Size20 : Font::Size14) : Font::Size20;
+    drawTextInBox(frame, capsuleFont, MARGIN, hs::kStatusTop, textRoom, hs::kStatusHeight, text, !won);
+    if (ticked) ui::drawTick(frame, MARGIN + INNER_WIDTH - 12 - TICK, hs::kStatusTop + (hs::kStatusHeight - TICK) / 2, TICK);
 
     drawBoard(frame);
 
