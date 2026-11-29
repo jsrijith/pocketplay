@@ -29,6 +29,7 @@ constexpr int GAP = 12;
 constexpr int INNER_WIDTH = SCREEN_WIDTH - 2 * MARGIN;
 constexpr int STATUS_TOP = ui::CONTENT_TOP;
 constexpr int STATUS_HEIGHT = 44;
+constexpr int TICK = 20;  // the tick on a puzzle solved before
 constexpr int BOARD_TOP = STATUS_TOP + STATUS_HEIGHT + 8;
 constexpr int GRID_ROOM = INNER_WIDTH - 2 * ui::BOARD_FRAME;  // 430
 constexpr int REGION_RULE = 5;
@@ -214,7 +215,13 @@ class Queens final : public Game {
     } else {
       drawRectOutline(frame, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, 2);
     }
-    drawTextInBox(frame, Font::Size20, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, text, !won);
+    // A tick on a puzzle solved before, met again unsolved. The text centres in the room
+    // left of it, a cut smaller if it has to be.
+    const bool ticked = !won && qn::isDone(state_, state_.bank, state_.place[state_.bank]);
+    const int textRoom = ticked ? INNER_WIDTH - TICK - 20 : INNER_WIDTH;
+    const Font capsuleFont = ticked ? (textWidth(Font::Size20, text) <= textRoom - 8 ? Font::Size20 : Font::Size14) : Font::Size20;
+    drawTextInBox(frame, capsuleFont, MARGIN, STATUS_TOP, textRoom, STATUS_HEIGHT, text, !won);
+    if (ticked) ui::drawTick(frame, MARGIN + INNER_WIDTH - 12 - TICK, STATUS_TOP + (STATUS_HEIGHT - TICK) / 2, TICK);
 
     drawBoard(frame);
 

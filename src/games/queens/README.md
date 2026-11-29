@@ -37,6 +37,7 @@ The bigger the board, the more reasoning each puzzle needs.
 - `NEXT`, or the Down button, goes to the next puzzle, and the Up button to the one before. Both wrap round at the ends.
 - `MORE` lists the six sizes with how many of each you've solved; tap one to play it, at the puzzle you were on there. It also has `PREVIOUS`, `START OVER` (clears the board), `DOTS ON` or `DOTS OFF`, and `RULES`.
 - Once solved, the capsule turns black and says `SOLVED`, and `NEXT` gives you the next puzzle.
+- A puzzle you've solved before has a tick at the right of the capsule when you come back to it.
 - `BACK` in the header returns to the home page. The board is kept, so you can finish it later.
 
 ## Saves
