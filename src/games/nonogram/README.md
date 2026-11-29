@@ -26,6 +26,7 @@ Drawn on a PC by `tools/preview/screenshots.sh`, with the same pixels the panel 
 - `NEXT`, or the Down button, goes to the next puzzle, and the Up button to the one before. Both wrap round at the ends.
 - The size button (`10X10`) lists the four sizes with how many of each you've solved. Each size remembers the puzzle you were on.
 - Once solved, the capsule turns black and the board stays as it is: `NEXT` for another, or `CLEAR` to play it again.
+- A puzzle you've solved before has a tick at the right of the capsule when you come back to it.
 - `BACK` returns to the board from a page, or to the home page from the board.
 
 ## Saves
