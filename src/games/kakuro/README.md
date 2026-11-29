@@ -31,6 +31,7 @@ Drawn on a PC by `tools/preview/screenshots.sh`, with the same pixels the panel 
 - `NEXT`, or the Down button, goes to the next puzzle, and the Up button to the one before. Both wrap round at the ends. Only the puzzle on screen keeps its digits, so moving away from one starts it fresh.
 - `MORE` lists the three levels with how many of each you've solved; tap one to play it, at the puzzle you were on there. It also has `PREVIOUS`, `START OVER` and `HOW TO PLAY`.
 - Once solved, the capsule turns black and the board stays as it is: `NEXT` for another.
+- A puzzle you've solved before has a tick at the right of the capsule when you come back to it.
 - Clue cells have a double border rather than being black, since big black areas ghost on this screen. A grey block is an empty one inside the board, not a cell to fill.
 - `BACK` returns to the board from a page, or to the home page from the board.
 
