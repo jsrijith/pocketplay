@@ -31,6 +31,8 @@ constexpr int DEAL_TOP = SCREEN_HEIGHT - sd::kMargin - ui::PILL_HEIGHT;
 constexpr const char* START_TEXT[] = {
     "THE MOVE CARDS FOR ONITAMA, FROM THE BASE GAME AND THE EXPANSION. THE BOARD AND PIECES STAY ON THE TABLE.",
     "LAY THE STICKY FLAT BETWEEN YOU. PLAYER 1 SITS AT THE BOTTOM, AND PLAYER 2 ACROSS THE TABLE, WHERE THEIR HALF FACES THEM.",
+    "AFTER THE DEAL, TAP THE COLOUR OF YOUR PIECES. A SOLID SQUARE BY A CARD'S NAME MEANS RED, AND AN OUTLINED ONE BLUE. "
+    "WHOEVER'S COLOUR MATCHES THE COMMON CARD GOES FIRST.",
     "ON YOUR TURN, TAP THE CARD YOU MOVED WITH, THEN SWAP: IT TAKES THE COMMON CARD'S PLACE.",
 };
 
@@ -52,12 +54,23 @@ void drawPill(uint8_t* frame, const sd::Rect& r, const char* label, bool live) {
   }
 }
 
-// A card as its holder sees it: the name across the top, then the 5 x 5 grid, the piece black and
-// its moves grey. No border, except a thick frame round a picked card.
+// A card as its holder sees it: its colour mark and name across the top, then the 5 x 5 grid, the
+// piece black and its moves grey. No border, except a thick frame round a picked card.
 void drawCard(uint8_t* frame, const sd::Rect& r, int id, bool picked) {
   const sd::Card& card = sd::kDeck[id];
   if (picked) drawRectOutline(frame, r.x, r.y, r.w, r.h, ui::FRAME);
-  drawTextInBox(frame, Font::Size14, r.x, r.y + sd::kNameTop, r.w, sd::kNameHeight, card.name);
+  // The mark and the name, centred together: a solid square for red, an outlined one for blue.
+  constexpr int MARK = 12;
+  constexpr int MARK_GAP = 6;
+  const int nameWidth = textWidth(Font::Size14, card.name);
+  const int markLeft = r.x + (r.w - MARK - MARK_GAP - nameWidth) / 2;
+  const int markTop = r.y + sd::kNameTop + (sd::kNameHeight - MARK) / 2;
+  if (card.colour == sd::Colour::Red) {
+    fillRect(frame, markLeft, markTop, MARK, MARK, true);
+  } else {
+    drawRectOutline(frame, markLeft, markTop, MARK, MARK, 2);
+  }
+  ui::drawTextLeft(frame, Font::Size14, markLeft + MARK + MARK_GAP, r.y + sd::kNameTop, sd::kNameHeight, card.name);
   const int left = r.x + (r.w - 5 * sd::kCell) / 2;
   const int top = r.y + sd::kGridTop;
   for (int i = 0; i < 25; i++) {
@@ -116,8 +129,10 @@ class SenseiDuel final : public Game {
           return apply(sd::select(state_, player, 0));
         case sd::HalfTap::Card1:
           return apply(sd::select(state_, player, 1));
+        case sd::HalfTap::Status:
+          return state_.phase == sd::Phase::Choosing ? apply(sd::chooseColour(state_, player, sd::Colour::Red)) : TapResult::Nothing;
         case sd::HalfTap::Action:
-          return apply(state_.phase == sd::Phase::Choosing ? sd::chooseFirst(state_, player) : sd::swap(state_, player));
+          return apply(state_.phase == sd::Phase::Choosing ? sd::chooseColour(state_, player, sd::Colour::Blue) : sd::swap(state_, player));
         case sd::HalfTap::Nothing:
           break;
       }
@@ -154,25 +169,35 @@ class SenseiDuel final : public Game {
   void retrySave() override { persist(); }
 
  private:
-  // One player's half as PLAYER 1's is laid out: the two cards, who's to move, and SWAP or
-  // GO FIRST. PLAYER 2's is drawn the same way and then turned.
+  // One player's half as PLAYER 1's is laid out: the two cards, then their colour and whether
+  // it's their turn, and SWAP; or, before the colours are known, RED PIECES and BLUE PIECES.
+  // PLAYER 2's is drawn the same way and then turned.
   void drawHalf(uint8_t* frame, int player) {
     const bool moving = state_.phase == sd::Phase::Playing && state_.mover == player;
     for (int slot = 0; slot < sd::kHand; slot++) {
       drawCard(frame, sd::handCard(slot), state_.hand[player][slot], moving && state_.selected == slot);
     }
+    if (state_.phase == sd::Phase::Choosing) {
+      drawPill(frame, sd::statusBox(), "RED PIECES", true);
+      drawPill(frame, sd::actionPill(), "BLUE PIECES", true);
+      return;
+    }
+    // RED or BLUE, and the turn: before the first swap it says who starts, which the common
+    // card's mark explains.
+    const bool red = sd::colourOf(state_, player) == sd::Colour::Red;
+    const char* status = red ? "RED" : "BLUE";
+    if (moving) {
+      if (state_.historyCount == 0) {
+        status = red ? "RED: YOU START" : "BLUE: YOU START";
+      } else {
+        status = red ? "RED: YOUR TURN" : "BLUE: YOUR TURN";
+      }
+    }
     const sd::Rect s = sd::statusBox();
-    const char* status = player == 0 ? "PLAYER 1" : "PLAYER 2";
-    if (state_.phase == sd::Phase::Choosing) status = "WHO GOES FIRST?";
-    if (moving) status = "YOUR TURN";
     drawRectOutline(frame, s.x, s.y, s.w, s.h, moving ? ui::FRAME : ui::HAIRLINE);
     const Font font = textWidth(Font::Size20, status) <= s.w - 16 ? Font::Size20 : Font::Size14;
     drawTextInBox(frame, font, s.x, s.y, s.w, s.h, status);
-    if (state_.phase == sd::Phase::Choosing) {
-      drawPill(frame, sd::actionPill(), "GO FIRST", true);
-    } else {
-      drawPill(frame, sd::actionPill(), "SWAP", sd::canSwap(state_, player));
-    }
+    drawPill(frame, sd::actionPill(), "SWAP", sd::canSwap(state_, player));
   }
 
   // Draws into the scratch frame, then copies the rectangle across turned 180 degrees about the

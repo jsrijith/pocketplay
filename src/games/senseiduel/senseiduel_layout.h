@@ -43,8 +43,8 @@ constexpr int kCardTop = kRowTop - kRowGap - kCardHeight;        // 552
 constexpr int kHalfTop = kCardTop;
 
 inline Rect handCard(int slot) { return {kMargin + slot * (kCardWidth + kGap), kCardTop, kCardWidth, kCardHeight}; }
-inline Rect statusBox() { return {kMargin, kRowTop, kCardWidth, kPillHeight}; }
-inline Rect actionPill() { return {kMargin + kCardWidth + kGap, kRowTop, kCardWidth, kPillHeight}; }  // SWAP, or GO FIRST
+inline Rect statusBox() { return {kMargin, kRowTop, kCardWidth, kPillHeight}; }  // or RED PIECES
+inline Rect actionPill() { return {kMargin + kCardWidth + kGap, kRowTop, kCardWidth, kPillHeight}; }  // SWAP, or BLUE PIECES
 inline Rect half() { return {0, kHalfTop, kScreenWidth, kScreenHeight - kHalfTop}; }
 
 // The middle: the common card, with UNDO and END either side; or END's question.
@@ -63,8 +63,9 @@ inline Rect yesPill() { return {kMargin + kCardWidth + kGap, kMiddleCentre + 8, 
 // Where a player's own piece of their half is on the screen: PLAYER 2's is turned.
 inline Rect forPlayer(int player, const Rect& r) { return player == 0 ? r : turned(r); }
 
-// What a tap in a half lands on, for the given player: a card slot, the action pill, or nothing.
-enum class HalfTap { Nothing, Card0, Card1, Action };
+// What a tap in a half lands on, for the given player: a card slot, the status box, the action
+// pill, or nothing.
+enum class HalfTap { Nothing, Card0, Card1, Status, Action };
 
 inline HalfTap halfTapAt(int player, int x, int y) {
   if (player == 1) {
@@ -73,6 +74,7 @@ inline HalfTap halfTapAt(int player, int x, int y) {
   }
   if (handCard(0).contains(x, y)) return HalfTap::Card0;
   if (handCard(1).contains(x, y)) return HalfTap::Card1;
+  if (statusBox().contains(x, y)) return HalfTap::Status;
   if (actionPill().contains(x, y)) return HalfTap::Action;
   return HalfTap::Nothing;
 }

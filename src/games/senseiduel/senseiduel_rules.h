@@ -5,9 +5,10 @@
 #include "senseiduel_cards.h"
 
 // Sensei Duel's card deck, with no screen or card code, so it can be tested off the device. Five
-// different cards are dealt from both decks: two to each player and one common card. On a turn the
-// player to move picks one of their two cards and swaps it for the common card, and the turn
-// passes. The board and pieces stay on the table; this only keeps the cards.
+// different cards are dealt from both decks: two to each player and one common card. The players
+// say who has the red pieces, and the one whose colour matches the common card goes first. On a
+// turn the player to move picks one of their two cards and swaps it for the common card, and the
+// turn passes. The board and pieces stay on the table; this only keeps the cards.
 namespace senseiduel {
 
 enum class Phase : uint8_t { Start, Choosing, Playing };
@@ -23,6 +24,7 @@ struct State {
   Phase phase = Phase::Start;
   uint8_t hand[kPlayers][kHand] = {};  // card ids; player 0 is PLAYER 1, at the bottom
   uint8_t common = 0;
+  uint8_t red = 0;    // the player with the red pieces; the other has blue
   uint8_t mover = 0;  // the player to move
   // Who moved first, counted from the oldest swap still kept, so the mover is always
   // first ^ (historyCount odd).
@@ -50,7 +52,7 @@ struct Rng {
 };
 
 // Shuffles the 32 cards and deals the first five: two to PLAYER 1, two to PLAYER 2, then the
-// common card. Then the players say who goes first.
+// common card. Then the players say who has which colour.
 inline Change deal(State& s, uint64_t seed) {
   uint8_t deck[kCards];
   for (int i = 0; i < kCards; i++) deck[i] = static_cast<uint8_t>(i);
@@ -71,10 +73,15 @@ inline Change deal(State& s, uint64_t seed) {
   return Change::NewGame;
 }
 
-inline Change chooseFirst(State& s, int player) {
+inline Colour colourOf(const State& s, int player) { return player == s.red ? Colour::Red : Colour::Blue; }
+
+// A player says the colour of their pieces, and the other player has the other. The player whose
+// colour matches the common card goes first.
+inline Change chooseColour(State& s, int player, Colour colour) {
   if (s.phase != Phase::Choosing || player < 0 || player >= kPlayers) return Change::None;
+  s.red = static_cast<uint8_t>(colour == Colour::Red ? player : 1 - player);
   s.phase = Phase::Playing;
-  s.mover = static_cast<uint8_t>(player);
+  s.mover = kDeck[s.common].colour == Colour::Red ? s.red : static_cast<uint8_t>(1 - s.red);
   s.first = s.mover;
   return Change::Move;
 }
@@ -107,11 +114,21 @@ inline Change swap(State& s, int player) {
   return Change::Move;
 }
 
-inline bool canUndo(const State& s) { return s.phase == Phase::Playing && s.historyCount > 0; }
+inline bool canUndo(const State& s) { return s.phase == Phase::Playing; }
 
-// The last swap taken back: the cards go back, and so does the turn.
+// The last swap taken back: the cards go back, and so does the turn. Before the first swap, the
+// colours are asked again, in case a player tapped the wrong one. (After 200 swaps the oldest are
+// gone, and that reaches the question with later cards; no game runs that long.)
 inline Change undo(State& s) {
   if (!canUndo(s)) return Change::None;
+  if (s.historyCount == 0) {
+    s.phase = Phase::Choosing;
+    s.red = 0;
+    s.mover = 0;
+    s.first = 0;
+    s.selected = -1;
+    return Change::Move;
+  }
   const int slot = s.history[--s.historyCount];
   s.mover ^= 1;
   const uint8_t card = s.hand[s.mover][slot];

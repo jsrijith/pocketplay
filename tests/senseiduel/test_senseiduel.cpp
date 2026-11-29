@@ -1,5 +1,5 @@
-// Sensei Duel with no panel: the cards, a fair deal of five different cards, choosing who goes
-// first, picking and swapping a card, UNDO back to the deal, END, the save, and the layout,
+// Sensei Duel with no panel: the cards and their colours, a fair deal of five different cards, the
+// colours choosing who goes first, picking and swapping a card, UNDO back to the deal, END, the save, and the layout,
 // with PLAYER 2's half turned to face the other side of the table.
 #include <cmath>
 #include <cstdio>
@@ -44,6 +44,9 @@ void checkCards() {
     base += c.deck == Deck::Base;
   }
   check(base == 16 && kCards - base == 16, "16 cards in each deck");
+  int red[2] = {};
+  for (const Card& c : kDeck) red[c.deck == Deck::Base ? 0 : 1] += c.colour == Colour::Red;
+  check(red[0] == 8 && red[1] == 8, "half of each deck is red");
 }
 
 void checkDeal() {
@@ -89,10 +92,14 @@ void checkTurns() {
   State s;
   deal(s, 42);
   const State dealt = s;
-  check(select(s, 0, 0) == Change::None && swap(s, 0) == Change::None && undo(s) == Change::None, "nothing happens before who goes first");
-  check(chooseFirst(s, 2) == Change::None, "there are only two players");
-  check(chooseFirst(s, 1) == Change::Move && s.phase == Phase::Playing && s.mover == 1, "PLAYER 2 goes first");
-  check(chooseFirst(s, 0) == Change::None, "and only once");
+  check(select(s, 0, 0) == Change::None && swap(s, 0) == Change::None && undo(s) == Change::None, "nothing happens before the colours");
+  const Colour commonColour = kDeck[s.common].colour;
+  const Colour otherColour = commonColour == Colour::Red ? Colour::Blue : Colour::Red;
+  check(chooseColour(s, 2, commonColour) == Change::None, "there are only two players");
+  check(chooseColour(s, 1, commonColour) == Change::Move && s.phase == Phase::Playing && s.mover == 1 && s.first == 1,
+        "PLAYER 2 has the common card's colour, so goes first");
+  check(colourOf(s, 1) == commonColour && colourOf(s, 0) == otherColour, "and PLAYER 1 has the other colour");
+  check(chooseColour(s, 0, otherColour) == Change::None, "and only once");
 
   check(select(s, 0, 0) == Change::None, "PLAYER 1 can't pick on PLAYER 2's turn");
   check(!canSwap(s, 1) && swap(s, 1) == Change::None, "SWAP needs a card picked");
@@ -115,8 +122,11 @@ void checkTurns() {
   }
   check(s.historyCount == 10 && s.mover == 1, "ten swaps, PLAYER 2 to move again");
   for (int t = 0; t < 10; t++) check(undo(s) == Change::Move, "UNDO a swap");
-  check(undo(s) == Change::None && !canUndo(s), "UNDO stops at the deal");
   check(s.mover == 1 && std::memcmp(s.hand, dealt.hand, sizeof(s.hand)) == 0 && s.common == dealt.common, "back to the deal, PLAYER 2 to move");
+  check(undo(s) == Change::Move && s.phase == Phase::Choosing, "one more UNDO asks the colours again");
+  check(undo(s) == Change::None && !canUndo(s), "and UNDO stops there");
+  check(chooseColour(s, 0, commonColour) == Change::Move && s.mover == 0, "this time PLAYER 1 has the common card's colour");
+  check(undo(s) == Change::Move && chooseColour(s, 0, otherColour) == Change::Move && s.mover == 1, "and the other way round, PLAYER 2 starts");
 
   // A pick is let go by UNDO.
   select(s, 1, 0);
@@ -127,15 +137,22 @@ void checkTurns() {
   // UNDO keeps the newest swaps past its limit, and who moves still agrees.
   State many;
   deal(many, 5);
-  chooseFirst(many, 0);
+  chooseColour(many, 0, kDeck[many.common].colour);
   for (int t = 0; t < kHistory + 31; t++) {
     select(many, many.mover, t % 2);
     swap(many, many.mover);
   }
   check(many.historyCount == kHistory && many.mover == (many.first ^ (many.historyCount & 1)), "UNDO holds its limit");
-  int undone = 0;
-  while (undo(many) == Change::Move) undone++;
-  check(undone == kHistory && many.mover == many.first, "and steps back through all it holds");
+  for (int t = 0; t < kHistory; t++) undo(many);
+  check(many.historyCount == 0 && many.mover == many.first && many.phase == Phase::Playing, "and steps back through all it holds");
+
+  // Whoever has the common card's colour goes first, for every deal and either choice.
+  for (int d = 0; d < 200; d++) {
+    State g;
+    deal(g, 1000 + static_cast<uint64_t>(d));
+    chooseColour(g, d % 2, d % 3 ? Colour::Red : Colour::Blue);
+    if (colourOf(g, g.mover) != kDeck[g.common].colour) check(false, "the starter has the common card's colour");
+  }
 
   check(endGame(s) == Change::NewGame && s.phase == Phase::Start && endGame(s) == Change::None, "END goes back to the start");
 }
@@ -148,7 +165,7 @@ void checkSave() {
   size_t size = pack(s, data);
   check(unpack(SAVE_VERSION, data, size, back) && back.phase == Phase::Choosing && cardsOf(back) == cardsOf(s), "a deal waiting for who goes first loads");
 
-  chooseFirst(s, 0);
+  chooseColour(s, 0, Colour::Blue);
   for (int t = 0; t < 5; t++) {
     select(s, s.mover, (t * 3) % 2);
     swap(s, s.mover);
@@ -157,7 +174,7 @@ void checkSave() {
   size = pack(s, data);
   check(size == SAVE_HEADER + 5 && size <= 512, "the save fits");
   check(unpack(SAVE_VERSION, data, size, back), "a game loads");
-  check(back.phase == Phase::Playing && back.mover == s.mover && back.first == s.first && std::memcmp(back.hand, s.hand, sizeof(s.hand)) == 0 &&
+  check(back.phase == Phase::Playing && back.mover == s.mover && back.first == s.first && back.red == s.red && s.red == 1 && std::memcmp(back.hand, s.hand, sizeof(s.hand)) == 0 &&
             back.common == s.common && back.historyCount == 5 && std::memcmp(back.history, s.history, 5) == 0,
         "the cards, the turn and the swaps come back");
   check(back.selected == -1, "a pick isn't kept");
@@ -169,7 +186,7 @@ void checkSave() {
   // Full history fits.
   State full;
   deal(full, 3);
-  chooseFirst(full, 1);
+  chooseColour(full, 1, Colour::Red);
   for (int t = 0; t < kHistory + 5; t++) {
     select(full, full.mover, t % 2);
     swap(full, full.mover);
@@ -185,7 +202,8 @@ void checkSave() {
     check(!unpack(version, bytes, n, keep) && keep.common == 31 && keep.phase == Phase::Start, what);
   };
   uint8_t bad[SAVE_MAX];
-  refused(2, data, size, "another version is refused");
+  refused(1, data, size, "a save from before the colours isn't loaded");
+  refused(3, data, size, "another version is refused");
   refused(SAVE_VERSION, data, size - 1, "a short save is refused");
   refused(SAVE_VERSION, data, 4, "a cut header is refused");
   auto damaged = [&](int at, uint8_t value, const char* what) {
@@ -198,9 +216,10 @@ void checkSave() {
   damaged(1, 2, "a third first player is refused");
   damaged(2, 2, "a third mover is refused");
   damaged(2, static_cast<uint8_t>(s.mover ^ 1), "a mover that disagrees with the swaps is refused");
-  damaged(3, kCards, "a card past the deck is refused");
-  damaged(4, data[3], "a card twice is refused");
-  damaged(7, data[5], "the common card in a hand too is refused");
+  damaged(3, 2, "a third red player is refused");
+  damaged(4, kCards, "a card past the deck is refused");
+  damaged(5, data[4], "a card twice is refused");
+  damaged(8, data[6], "the common card in a hand too is refused");
   damaged(static_cast<int>(SAVE_HEADER), 2, "a third slot is refused");
   std::memcpy(bad, data, size);
   bad[SAVE_HEADER - 1] = kHistory + 1;
@@ -231,9 +250,9 @@ void checkLayout() {
 
   // A tap on each player's pieces finds them, and never the other player's.
   for (int player = 0; player < 2; player++) {
-    const HalfTap want[] = {HalfTap::Card0, HalfTap::Card1, HalfTap::Action};
-    const Rect rects[] = {handCard(0), handCard(1), actionPill()};
-    for (int k = 0; k < 3; k++) {
+    const HalfTap want[] = {HalfTap::Card0, HalfTap::Card1, HalfTap::Status, HalfTap::Action};
+    const Rect rects[] = {handCard(0), handCard(1), statusBox(), actionPill()};
+    for (int k = 0; k < 4; k++) {
       const Rect r = forPlayer(player, rects[k]);
       const int x = r.x + r.w / 3;
       const int y = r.y + r.h / 4;
