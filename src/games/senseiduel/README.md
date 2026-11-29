@@ -1,6 +1,6 @@
 # Sensei Duel
 
-The move cards for a game of Onitama, played with your own board and pieces. Both decks, the base game's 16 cards and the expansion's 16, are shuffled together, and five are dealt: two to each player and one common card. On your turn you move a piece on the board with one of your cards, then swap that card for the common card. Sensei Duel keeps the cards; the board, the pieces and who wins stay on the table.
+The move cards for a game of [Onitama](https://boardgamegeek.com/boardgame/160477/onitama), played with your own board and pieces. Both decks, the base game's 16 cards and the expansion's 16, are shuffled together, and five are dealt: two to each player and one common card. On your turn you move a piece on the board with one of your cards, then swap that card for the common card. Sensei Duel keeps the cards; the board, the pieces and who wins stay on the table.
 
 ## Screenshot
 
@@ -29,4 +29,4 @@ All in `/.pocketplay/`:
 
 ## Credits
 
-Sensei Duel deals the move cards of Onitama, a game by Shimpei Sato published by Arcane Wonders. This project isn't affiliated with either, and its card drawings are its own.
+Sensei Duel deals the move cards of [Onitama](https://boardgamegeek.com/boardgame/160477/onitama), a two-player game by Shimpei Sato published by Arcane Wonders: its rules, its board and pieces, and the moves on its cards are theirs. You need a copy of the game to play. This project isn't affiliated with either, and its card drawings are its own.
