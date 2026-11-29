@@ -52,7 +52,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 | [**Solitaire**](src/games/solitaire/README.md) | Klondike, drawing one or three, with undo and your record. It plays in landscape, with the USB edge at the top. |
 | [**Hearts**](src/games/hearts/README.md) | The trick-taking card game, against three computer players at two strengths: pass three cards, dodge the hearts and the queen of spades, or shoot the moon. Lowest score at 100 wins. It plays in landscape. |
 | [**Knucklebones**](src/games/knucklebones/README.md) | A dice game against the computer: drop each roll into a column, where matching dice multiply and knock out the opponent's. |
-| [**Yacht Dice**](src/games/yachtdice/README.md) | Five dice, three rolls a turn and a scorecard of thirteen boxes, against the computer. |
+| [**Yacht Dice**](src/games/yachtdice/README.md) | Five dice, three rolls a turn and a scorecard of thirteen boxes, against the computer or a second Sticky nearby. |
 | [**Connect Four**](src/games/connectfour/README.md) | Drop discs against the computer to get four in a line, across, up or on a diagonal. |
 | [**Checkers**](src/games/checkers/README.md) | English draughts against the computer, or against a second Sticky nearby. Taking is compulsory, and the pieces that can move are marked. |
 | [**Sea Battle**](src/games/seabattle/README.md) | Hide five ships on a 10x10 grid and take turns firing at the other fleet, against the computer or a second Sticky nearby. |
