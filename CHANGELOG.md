@@ -7,6 +7,7 @@ Before a release, add what changed under `## Unreleased` at the top, and commit 
 ## Unreleased
 
 - **Hearts:** a new card game against three computer players, ported from CrossPlay, played in landscape. Pass three cards, then dodge the hearts and the queen of spades: lowest score wins when someone reaches 100, and taking all 26 points shoots the moon. Cards you can't play are grey, and tapping one says which rule stops it. `TABLE: SHARP` or `TABLE: ROOKIE` picks how well the computer plays, and `RULES` explains the game in four pages. The game is saved after every card, and the menu keeps your record and the last game's scores.
+- **2048:** a new puzzle, translated from touch-licorice-apps. Swipe to slide every tile on a 4x4 board, merging equal tiles, until one reads 2048, then keep going if you like. The Up and Down buttons slide the tiles too, `NEW` asks before throwing a game away, and the game is saved after every move with your best score kept.
 
 ## 0.10.0
 

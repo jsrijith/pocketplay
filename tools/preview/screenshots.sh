@@ -27,6 +27,7 @@ SHOTS=(
   "crowncrest crownCrestGame tap:400,756"
   "diceroller diceRollerGame tap:355,756 tap:355,756 tap:355,756"
   "dungeon dungeonGame tap:240,756"
+  "game2048 game2048Game swipe:400,400,100,400 swipe:240,600,240,300 swipe:100,400,400,400 swipe:240,300,240,600 swipe:400,400,100,400 swipe:240,600,240,300 swipe:400,400,100,400 swipe:240,600,240,300"
   "gridgambit gridGambitGame update"
   "islandmaps islandMapsGame"
   "karubatiles karubaTilesGame tap:300,758 tap:300,758 tap:300,758 tap:300,758 tap:300,758 tap:300,758 tap:300,758"
