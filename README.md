@@ -56,7 +56,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 | [**Connect Four**](src/games/connectfour/README.md) | Drop discs against the computer to get four in a line, across, up or on a diagonal. |
 | [**Checkers**](src/games/checkers/README.md) | English draughts against the computer, or against a second Sticky nearby. Taking is compulsory, and the pieces that can move are marked. |
 | [**Sea Battle**](src/games/seabattle/README.md) | Hide five ships on a 10x10 grid and take turns firing at the other fleet, against the computer or a second Sticky nearby. |
-| [**Tic Tac Toe**](src/games/tictactoe/README.md) | Two players on one device. |
+| [**Tic Tac Toe**](src/games/tictactoe/README.md) | Two players on one device, or against a second Sticky nearby. |
 
 ### Companions for tabletop and party games
 
