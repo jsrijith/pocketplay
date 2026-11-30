@@ -187,7 +187,86 @@ The boot screen shows the logo, with the version and build along the bottom, suc
 - **Wi-Fi:** it joins 2.4 GHz networks only, not 5 GHz, enterprise or hidden ones. The radio is only on while it's needed, and sleep always turns it off. Up to 4 networks are remembered.
 - **Passwords:** Wi-Fi passwords are saved on the SD card scrambled with the chip's MAC address. **This isn't encryption:** anyone with both the card and this code can undo it, so don't lend out a card you've used on a private network.
 - **Downloads:** Wordle's and Connections' downloads don't verify the server's certificate. The device sends no personal data with them, but a network attacker could feed it wrong puzzles.
-- **Saves:** they live in `/.pocketplay/` on the card, and your other files are left alone. Without a card the screen shows `NO CARD`, and everything else works but nothing survives sleep.
+- **Saves:** they live in `/.pocketplay/` on the card, as [What's on the SD card](#whats-on-the-sd-card) lists. Without a card the screen shows `NO CARD`, and everything else works but nothing survives sleep.
+
+## What's on the SD card
+
+PocketPlay keeps everything it saves in one hidden folder, `/.pocketplay/`. A few games and one app also read files that you copy onto the SD card yourself, each from its own folder at the top of the SD card. Each of those folders is made the first time you open its game or app, so you can see where the files go. PocketPlay never writes to them or deletes anything in them, and it leaves every other file on the SD card alone.
+
+```text
+/
+├── .pocketplay/        made and kept by PocketPlay: don't edit
+├── textadv/            optional: your own story files
+├── thinkalike/         needed: questions.txt
+├── lastpiece/          needed: the challenge files
+└── pocketbgg/          needed: config.txt with your BGG username and token
+```
+
+| Folder | Used by | What goes in it | Do you need to add it? |
+|---|---|---|---|
+| `/.pocketplay/` | Everything | Settings, remembered Wi-Fi networks, the open game, each game's progress, downloaded puzzles, and PocketBGG's list and covers, as listed below | No, PocketPlay makes it |
+| `/textadv/` | [Text Adventures](src/games/textadv/README.md) | More story files (`.z3`, `.z4`, `.z5`, `.z7`, `.z8`). Zork I, II and III are built in | Only for more stories |
+| `/thinkalike/` | [Think Alike](src/games/thinkalike/README.md) | `questions.txt`, one question per line. A starter file is in the game's folder | **Yes**, or there are no questions |
+| `/lastpiece/` | [Last Piece](src/games/lastpiece/README.md) | `beginner.txt`, `intermediate.txt`, `advanced.txt` and `expert.txt`, each with an optional `-solutions.txt` file, such as `beginner-solutions.txt` | **Yes**, or there are no challenges |
+| `/pocketbgg/` | [PocketBGG](src/apps/pocketbgg/README.md) | `config.txt`, with a `username=` line and a `token=` line | **Yes**, or `SYNC` can't run |
+
+**The files in `/.pocketplay/`:** a small save is a `.sav` file and larger data is a `.bin` file. While a file is being replaced, a `.tmp` or `.bit` copy of it is there for a moment. A game's file only appears once you've played it, and some games erase their save when a game ends.
+
+| Used by | Files | What they hold |
+|---|---|---|
+| The home page | `home.sav` | The page you were on |
+| Reopening after sleep | `session.sav` | The game or app that was open |
+| Settings | `settings.sav` | Sleep time, time zone and refresh |
+| Wi-Fi | `networks.sav` | Up to 4 remembered networks, with their passwords scrambled |
+| Wordle | `wordle.sav`, `wordle-answers.bin`, `wordle-words.bin`, `wordle-results.bin`, `wordle-games.bin` | The open game, the downloaded word lists, your results and your past games |
+| Connections | `connections.sav`, `connections-pack.bin`, `connections-results.bin` | The open board, the downloaded puzzles and your results |
+| Word Ladder | `wordladder.bin` | Progress |
+| Text Adventures | `textadv.sav`, and for each story `textadv-<id>.bin`, `textadv-<id>-t.bin` and `textadv-<id>-s.bin` | Text size and last story, then each story's autosave, the end of its transcript and its `SAVE` slot |
+| D&Diagrams | `dungeon.sav` | Progress |
+| Sudoku | `sudoku.sav`, `sudoku-record.sav` | The open puzzle and your record |
+| Suguru | `suguru.sav` | Progress |
+| Queens | `queens.sav`, `queens-done.sav` | Progress and the puzzles you've solved |
+| Nonograms | `nonograms.sav`, `nonograms-grids.bin` | Progress and the puzzles' grids |
+| Kakuro | `kakuro.sav` | Progress |
+| Hashi | `hashi.sav` | Progress |
+| Lights Out | `lightsout.sav`, `lightsout-stats.sav` | The open puzzle and your stats |
+| Minesweeper | `minesweeper.sav`, `minesweeper-history.sav` | The open board and your history |
+| Sokoban | `sokoban.bin`, `sokoban-best.bin` | Progress and your best results |
+| Peg Solitaire | `pegsolitaire.sav` | Progress |
+| 2048 | `game2048.sav`, `game2048-stats.sav` | The open game and your best score |
+| Chess Puzzles | `chesspuzzles.sav` | Progress |
+| Grid Gambit | `gridgambit.sav` | Progress |
+| Last Piece | `lastpiece.sav` | Progress |
+| Solitaire | `solitaire.sav`, `solitaire-results.bin` | The open deal and your results |
+| Hearts | `hearts.sav`, `hearts-record.sav` | The open game and your record |
+| Knucklebones | `knucklebones.sav`, `knucklebones-record.sav` | The open match and your record |
+| Yacht Dice | `yachtdice.sav`, `yachtdice-record.sav` | The open game and your record |
+| Connect Four | `connectfour.sav`, `connectfour-record.sav` | The open game and your record |
+| Reversi | `reversi.sav`, `reversi-record.sav` | The open game and your record |
+| Dots and Boxes | `dotsandboxes.sav`, `dotsandboxes-record.sav` | The open game and your record |
+| Checkers | `checkers.sav`, `checkers-record.sav` | The open game and your record |
+| Sea Battle | `seabattle.sav`, `seabattle-record.sav` | The open game and your record |
+| Tic Tac Toe | `tictactoe.sav` | The open game |
+| One Clue | `oneclue.sav` | The deck |
+| Secret Keeper | `secretkeeper.sav` | The open round |
+| Think Alike | `thinkalike.sav` | The shuffled deck |
+| Symbol Dice | `symboldice.sav` | The last roll |
+| Dice Roller | `diceroller.sav` | The last roll |
+| Bingo Caller | `bingocaller.sav` | The numbers called |
+| Karuba Tiles | `karubatiles.sav` | The tiles drawn |
+| Island Maps | `islandmaps.sav` | The current map |
+| Authority Tracker | `authoritytracker.sav` | The scores |
+| Polyomino Panic | `polyominopanic.sav` | The decks |
+| Crown & Crest | `crowncrest.sav` | The current turn |
+| Sensei Duel | `senseiduel.sav` | The cards dealt |
+| Calculator | `calculator.sav` | The calculation on screen |
+| PocketBGG | `pocketbgg-list.bin`, `pocketbgg-filter.sav`, and `pocketbgg-t<game>-<picture>.bin` for each cover | Your synced collection, the filter, and the covers |
+
+**Good to know:**
+
+- To start over, delete `/.pocketplay/`. Every setting, save and remembered network goes, and your own folders stay. PocketPlay makes the folder again at the next boot.
+- The SD card holds private details: your Wi-Fi passwords in `networks.sav`, scrambled but not encrypted, and your BGG token in `/pocketbgg/config.txt`, as plain text. Don't lend out the SD card, and if you lose it, change your Wi-Fi password and make a new BGG token.
+- PocketPlay only looks for the SD card when it starts or wakes. If you put an SD card in while it's running, sleep the device (hold OK) and wake it again so it sees the SD card.
 
 ## Troubleshooting
 
