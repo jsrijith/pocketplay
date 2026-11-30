@@ -184,9 +184,14 @@ class Farkle final : public Game {
     return TapResult::Nothing;
   }
 
-  // In HOW TO PLAY, Up and Down turn the two pages, as in Queens.
+  // In HOW TO PLAY, Up and Down turn the two pages, as in Queens. On the board, Down is ROLL: it
+  // starts the next turn, or rolls the rest, whenever the ROLL button could.
   TapResult onUpPressed() override { return mode_ == Mode::Rules ? turnRulesPage(0) : TapResult::Nothing; }
-  TapResult onDownPressed() override { return mode_ == Mode::Rules ? turnRulesPage(1) : TapResult::Nothing; }
+  TapResult onDownPressed() override {
+    if (mode_ == Mode::Rules) return turnRulesPage(1);
+    if (mode_ == Mode::Board) return roll();
+    return TapResult::Nothing;
+  }
 
   void draw(uint8_t* frame) override {
     switch (mode_) {
@@ -363,14 +368,10 @@ class Farkle final : public Game {
     const fk::Phase phase = fk::phaseOf(state_);
     if (fk::turnCanStart(state_)) {
       if (!ui::isInBox(x, y, MARGIN, BUTTON_TOP, INNER_WIDTH, ui::PILL_HEIGHT)) return TapResult::Nothing;
-      lastBanked_ = false;
-      return apply(fk::startTurn(state_, entropy()));
+      return roll();
     }
     if (phase != fk::Phase::Choose) return TapResult::Nothing;
-    if (ui::isInBox(x, y, MARGIN, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) {
-      lastBanked_ = false;
-      return apply(fk::rollAgain(state_, entropy()));
-    }
+    if (ui::isInBox(x, y, MARGIN, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) return roll();
     if (ui::isInBox(x, y, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) {
       lastBanked_ = fk::canBank(state_);
       return apply(fk::bank(state_));
@@ -378,6 +379,18 @@ class Farkle final : public Game {
     const int die = dieAt(x, y);
     if (die >= 0) return apply(fk::toggleDie(state_, die));
     return TapResult::Nothing;
+  }
+
+  // ROLL, from the button or the Down key: the next player's first roll, or the rest of the dice.
+  // Nothing while ROLL is greyed.
+  TapResult roll() {
+    if (fk::turnCanStart(state_)) {
+      lastBanked_ = false;
+      return apply(fk::startTurn(state_, entropy()));
+    }
+    if (!fk::canRoll(state_)) return TapResult::Nothing;
+    lastBanked_ = false;
+    return apply(fk::rollAgain(state_, entropy()));
   }
 
   // Every change is saved at once. A turn that ends is the payoff, with the full refresh, and a
