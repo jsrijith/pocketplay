@@ -37,6 +37,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`knucklebones/`](knucklebones/) | Knucklebones | CrossPlay | A computer opponent that plays between taps |
 | [`lastpiece/`](lastpiece/) | Last Piece | Original | Levels the player copies onto the card, checked as they're read |
 | [`lightsout/`](lightsout/) | Lights Out | touch-licorice-apps | A small board game with hint and undo |
+| [`minesudoku/`](minesudoku/) | Mine Sudoku | Original | Puzzles read from files the player copies onto the SD card, numbered as the source's books |
 | [`minesweeper/`](minesweeper/) | Minesweeper | CrossPlay | Acting on a held finger (`Game::usesHold`) |
 | [`nonogram/`](nonogram/) | Nonograms | touch-licorice-apps | Half-done puzzles kept in a blob; saves as `nonograms` |
 | [`oneclue/`](oneclue/) | One Clue | Original | A deck of cards dealt without repeats, for a party game |

@@ -13,8 +13,10 @@ this instead:
                      with no cover URLs, so no box art is drawn
   card/lastpiece/    Last Piece's example challenges, as a player would copy them
   card/thinkalike/   Think Alike's starter questions
+  card/minesudoku/   Mine Sudoku puzzle files, in the source's format, with a puzzle made up here
 """
 import os
+import random
 import shutil
 import struct
 import sys
@@ -77,6 +79,48 @@ def connections_pack():
     return struct.pack("<I", len(index)) + index + record
 
 
+def mine_sudoku_line(seed):
+    """A made-up Mine Sudoku puzzle line: a mine layout with 3 in every row, column and box,
+    shuffled within its bands and stacks, with some of its clues shown. Only for screenshots, so
+    it isn't checked for a single answer."""
+    rng = random.Random(seed)
+
+    def mine(r, c):
+        s = 3 * (r % 3) + r // 3
+        return (c + s) % 9 < 3
+
+    def order():
+        bands = [0, 1, 2]
+        rng.shuffle(bands)
+        out = []
+        for b in bands:
+            inside = [0, 1, 2]
+            rng.shuffle(inside)
+            out += [3 * b + k for k in inside]
+        return out
+
+    rows, cols = order(), order()
+    grid = [[mine(rows[r], cols[c]) for c in range(9)] for r in range(9)]
+    clues = []
+    answer = []
+    for r in range(9):
+        for c in range(9):
+            answer.append("O" if grid[r][c] else ".")
+            if grid[r][c] or rng.random() > 0.2:
+                clues.append(".")
+                continue
+            n = sum(grid[rr][cc] for rr in range(max(0, r - 1), min(9, r + 2))
+                    for cc in range(max(0, c - 1), min(9, c + 2)) if (rr, cc) != (r, c))
+            clues.append(str(n))
+    return "puzzle-%d\tlime\t%s\t%s\t{}" % (seed, "".join(clues), "".join(answer))
+
+
+def mine_sudoku_file(level, count):
+    lines = ["# Made up for PocketPlay's screenshots", ""]
+    lines += [mine_sudoku_line(1000 * level + k) for k in range(1, count + 1)]
+    return "\n".join(lines) + "\n"
+
+
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
@@ -96,6 +140,11 @@ def main():
     shutil.copy(os.path.join(games, "lastpiece", "example.txt"), os.path.join(lastpiece, "beginner.txt"))
     shutil.copy(os.path.join(games, "lastpiece", "example-solutions.txt"), os.path.join(lastpiece, "beginner-solutions.txt"))
     shutil.copy(os.path.join(games, "thinkalike", "questions.txt"), os.path.join(thinkalike, "questions.txt"))
+    minesudoku = os.path.join(out, "card", "minesudoku")
+    os.makedirs(minesudoku, exist_ok=True)
+    for level, key in enumerate(["easy", "med"]):
+        with open(os.path.join(minesudoku, "lime-%s-V1.tsv" % key), "w") as f:
+            f.write(mine_sudoku_file(level, 24))
 
 
 main()

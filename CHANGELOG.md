@@ -4,6 +4,10 @@ What's new in each release, written for players. Each release's notes on GitHub 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
+## Unreleased
+
+- **Mine Sudoku:** a new logic puzzle. Find the 27 mines on a 9x9 grid: every row, column and box holds exactly three, and each number says how many mines are around it. Tap a square for a mine, again for a dot, and again to blank it. The easy, medium and hard puzzles are the [limesudoku](https://github.com/jbum/limesudoku) files you copy onto the SD card (the game's README says which), numbered by volume, book and puzzle as the source numbers them. A row, column or box with too many mines is named, and a number with too many around it is framed. `UNDO`, `RESTART` and `NEXT`, the board saved after every tap, and a tick on each puzzle you've solved.
+
 ## 0.11.0
 
 - **Hearts:** a new card game against three computer players, ported from CrossPlay, played in landscape. Pass three cards, then dodge the hearts and the queen of spades: lowest score wins when someone reaches 100, and taking all 26 points shoots the moon. Cards you can't play are grey, and tapping one says which rule stops it. `TABLE: SHARP` or `TABLE: ROOKIE` picks how well the computer plays, and `RULES` explains the game in four pages. The game is saved after every card, and the menu keeps your record and the last game's scores.

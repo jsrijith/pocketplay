@@ -2,7 +2,7 @@
 
 # PocketPlay
 
-A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 41 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
+A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 42 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
 
 PocketPlay drew heavy inspiration from [CrossPlay](https://github.com/ma-r-s/crossplay), and while it has since grown to include its own unique design, games, and features, most of its games were ported from open-source projects: fourteen from CrossPlay, including the very first ones, twelve from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel, and two from [davozola's fork of CrossPlay](https://github.com/davozola/crossplay). I would like to extend my sincere thanks to the authors of all of them: CrossPlay laid the foundation that made this possible, and touch-licorice-apps brought many of the puzzle games and their puzzles.
 
@@ -27,6 +27,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 |---|---|
 | [**D&Diagrams**](src/games/dungeon/README.md) | 64 dungeon logic puzzles: place walls so the numbers, monsters and treasure all fit. |
 | [**Sudoku**](src/games/sudoku/README.md) | Puzzles made on the device at four levels, graded by the hardest technique they need, with pencil marks, undo and hints. |
+| [**Mine Sudoku**](src/games/minesudoku/README.md) | Find the 27 mines on a 9x9 grid from the numbers, with exactly three in every row, column and box. Easy, medium and hard puzzles from files you copy onto the SD card, numbered by volume, book and puzzle, with undo and solved ticks. |
 | [**Suguru**](src/games/suguru/README.md) | 800 logic puzzles from 5x5 to 8x8 in four banks. Fill each outlined region with 1 up to its size, and never let touching squares match. |
 | [**Queens**](src/games/queens/README.md) | 1200 logic puzzles: one queen (or, in Star Battle, two stars) in every row, column and outlined region, none touching. Six sizes from 6x6 to 10x10, with hints. |
 | [**Nonograms**](src/games/nonogram/README.md) | Picture logic puzzles, filling cells to match the row and column clues, 600 of them in four sizes, with X marks, undo and half-done puzzles kept. |
@@ -199,6 +200,7 @@ PocketPlay keeps everything it saves in one hidden folder, `/.pocketplay/`. A fe
 ├── textadv/            optional: your own story files
 ├── thinkalike/         needed: questions.txt
 ├── lastpiece/          needed: the challenge files
+├── minesudoku/         needed: the puzzle files
 └── pocketbgg/          needed: config.txt with your BGG username and token
 ```
 
@@ -208,6 +210,7 @@ PocketPlay keeps everything it saves in one hidden folder, `/.pocketplay/`. A fe
 | `/textadv/` | [Text Adventures](src/games/textadv/README.md) | More story files (`.z3`, `.z4`, `.z5`, `.z7`, `.z8`). Zork I, II and III are built in | Only for more stories |
 | `/thinkalike/` | [Think Alike](src/games/thinkalike/README.md) | `questions.txt`, one question per line. A starter file is in the game's folder | **Yes**, or there are no questions |
 | `/lastpiece/` | [Last Piece](src/games/lastpiece/README.md) | `beginner.txt`, `intermediate.txt`, `advanced.txt` and `expert.txt`, each with an optional `-solutions.txt` file, such as `beginner-solutions.txt` | **Yes**, or there are no challenges |
+| `/minesudoku/` | [Mine Sudoku](src/games/minesudoku/README.md) | `lime-easy-V1.tsv` and `lime-easy-V2.tsv`, and the same for `med` and `hard`, from [limesudoku](https://github.com/jbum/limesudoku/tree/main/puzzledata) | **Yes**, or there are no puzzles |
 | `/pocketbgg/` | [PocketBGG](src/apps/pocketbgg/README.md) | `config.txt`, with a `username=` line and a `token=` line | **Yes**, or `SYNC` can't run |
 
 **The files in `/.pocketplay/`:** a small save is a `.sav` file and larger data is a `.bin` file. While a file is being replaced, a `.tmp` or `.bit` copy of it is there for a moment. A game's file only appears once you've played it, and some games erase their save when a game ends.
@@ -224,6 +227,7 @@ PocketPlay keeps everything it saves in one hidden folder, `/.pocketplay/`. A fe
 | Text Adventures | `textadv.sav`, and for each story `textadv-<id>.bin`, `textadv-<id>-t.bin` and `textadv-<id>-s.bin` | Text size and last story, then each story's autosave, the end of its transcript and its `SAVE` slot |
 | D&Diagrams | `dungeon.sav` | Progress |
 | Sudoku | `sudoku.sav`, `sudoku-record.sav` | The open puzzle and your record |
+| Mine Sudoku | `minesudoku.sav`, `minesudoku-solved.bin` | The puzzle being played with its marks, and the puzzles you've solved |
 | Suguru | `suguru.sav` | Progress |
 | Queens | `queens.sav`, `queens-done.sav` | Progress and the puzzles you've solved |
 | Nonograms | `nonograms.sav`, `nonograms-grids.bin` | Progress and the puzzles' grids |

@@ -39,6 +39,7 @@ SHOTS=(
   "knucklebones knucklebonesGame tap:240,686 tap:164,570 update tap:240,570 update tap:164,570 update"
   "lastpiece lastPieceGame tap:81,248"
   "lightsout lightsOutGame tap:158,354 tap:326,522"
+  "minesudoku mineSudokuGame tap:69,400 tap:98,226 tap:145,226 tap:427,226 tap:239,273 tap:333,273 tap:380,273 tap:51,320 tap:192,320 tap:286,320 tap:239,367 tap:286,367 tap:380,367 tap:98,414 tap:333,414 tap:427,414 tap:51,226 tap:51,226 tap:192,226 tap:192,226 tap:239,226 tap:239,226 tap:286,226 tap:286,226 tap:380,226 tap:380,226 tap:98,273 tap:98,273 tap:192,273 tap:192,273 tap:286,273 tap:286,273"
   "minesweeper minesweeperGame tap:240,686 tap:240,400"
   "nonogram nonogramGame tap:113,380 tap:150,380 tap:187,380 tap:224,380 tap:261,380 tap:298,380 tap:335,380 tap:372,380 tap:409,380 tap:446,380 tap:113,417 tap:150,417 tap:187,417 tap:224,417 tap:261,417 tap:298,417 tap:335,417 tap:372,417 tap:409,417 tap:446,417"
   "oneclue oneClueGame"
