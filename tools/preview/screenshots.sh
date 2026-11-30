@@ -39,7 +39,7 @@ SHOTS=(
   "knucklebones knucklebonesGame tap:240,686 tap:164,570 update tap:240,570 update tap:164,570 update"
   "lastpiece lastPieceGame tap:81,248"
   "lightsout lightsOutGame tap:158,354 tap:326,522"
-  "minesudoku mineSudokuGame tap:240,758 tap:98,192 tap:145,192 tap:427,192 tap:239,239 tap:333,239 tap:380,239 tap:51,286 tap:192,286 tap:286,286 tap:239,333 tap:286,333 tap:380,333 tap:98,380 tap:333,380 tap:427,380 tap:51,192 tap:51,192 tap:192,192 tap:192,192 tap:239,192 tap:239,192 tap:286,192 tap:286,192 tap:380,192 tap:380,192 tap:98,239 tap:98,239 tap:192,239 tap:192,239 tap:286,239 tap:286,239"
+  "minesudoku mineSudokuGame tap:240,758 press:98,192 hold:98,192 release press:145,192 hold:145,192 release press:427,192 hold:427,192 release press:239,239 hold:239,239 release press:333,239 hold:333,239 release press:380,239 hold:380,239 release press:51,286 hold:51,286 release press:192,286 hold:192,286 release press:286,286 hold:286,286 release press:239,333 hold:239,333 release press:286,333 hold:286,333 release press:380,333 hold:380,333 release press:98,380 hold:98,380 release press:333,380 hold:333,380 release press:427,380 hold:427,380 release tap:51,192 tap:192,192 tap:239,192 tap:286,192 tap:380,192 tap:98,239 tap:192,239 tap:286,239"
   "minesweeper minesweeperGame tap:240,686 tap:240,400"
   "nonogram nonogramGame tap:113,380 tap:150,380 tap:187,380 tap:224,380 tap:261,380 tap:298,380 tap:335,380 tap:372,380 tap:409,380 tap:446,380 tap:113,417 tap:150,417 tap:187,417 tap:224,417 tap:261,417 tap:298,417 tap:335,417 tap:372,417 tap:409,417 tap:446,417"
   "oneclue oneClueGame"

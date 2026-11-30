@@ -144,12 +144,20 @@ static void testPlay() {
   CHECK(parse(lineFor("p", cluesString(answer), answer), p));
   ms::Board b;
   const int clue = firstClue(p);
-  CHECK(!ms::cycle(p, b, clue));  // a clue square
-  CHECK(!ms::cycle(p, b, -1));
-  CHECK(!ms::cycle(p, b, ms::kCells));
-  CHECK(ms::cycle(p, b, 1) && b.mark[1] == ms::Mine);
-  CHECK(ms::cycle(p, b, 1) && b.mark[1] == ms::Clear);
-  CHECK(ms::cycle(p, b, 1) && b.mark[1] == ms::Blank);
+  // A clue square, or off the board, takes no mark.
+  CHECK(!ms::tapMark(p, b, clue) && !ms::holdMark(p, b, clue));
+  CHECK(!ms::tapMark(p, b, -1) && !ms::holdMark(p, b, -1));
+  CHECK(!ms::tapMark(p, b, ms::kCells) && !ms::holdMark(p, b, ms::kCells));
+  // A tap puts a dot and takes it off.
+  CHECK(ms::tapMark(p, b, 1) && b.mark[1] == ms::Clear);
+  CHECK(ms::tapMark(p, b, 1) && b.mark[1] == ms::Blank);
+  // A hold puts a mine and takes it off, from blank or from a dot.
+  CHECK(ms::holdMark(p, b, 1) && b.mark[1] == ms::Mine);
+  CHECK(ms::holdMark(p, b, 1) && b.mark[1] == ms::Blank);
+  CHECK(ms::tapMark(p, b, 1) && ms::holdMark(p, b, 1) && b.mark[1] == ms::Mine);
+  // A tap on a mine turns it into a dot.
+  CHECK(ms::tapMark(p, b, 1) && b.mark[1] == ms::Clear);
+  CHECK(ms::tapMark(p, b, 1) && b.mark[1] == ms::Blank);
 
   // Row 1's three mines, then one more square in it, overfills the row.
   ms::Board full;
@@ -214,7 +222,7 @@ static void testPlay() {
   ms::Board now;
   CHECK(!h.canUndo());
   h.push(now);
-  CHECK(ms::cycle(p, now, 1));
+  CHECK(ms::holdMark(p, now, 1));
   CHECK(h.canUndo() && h.undo(now) && now.mark[1] == ms::Blank && !h.canUndo());
   for (size_t k = 0; k < ms::History::kMax + 10; k++) h.push(now);
   size_t steps = 0;

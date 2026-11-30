@@ -194,10 +194,18 @@ struct Board {
   }
 };
 
-// Blank, then mine, then clear, then blank again. False on a clue square, which can't be marked.
-inline bool cycle(const Puzzle& p, Board& b, int cell) {
+// A tap marks a dot, "no mine", and takes it off again. A tap on a mine turns it into a dot.
+// False on a clue square, which can't be marked.
+inline bool tapMark(const Puzzle& p, Board& b, int cell) {
   if (cell < 0 || cell >= kCells || p.clue[cell] != kNoClue) return false;
-  b.mark[cell] = static_cast<uint8_t>((b.mark[cell] + 1) % 3);
+  b.mark[cell] = b.mark[cell] == Clear ? Blank : Clear;
+  return true;
+}
+
+// A hold marks a mine, and takes it off again.
+inline bool holdMark(const Puzzle& p, Board& b, int cell) {
+  if (cell < 0 || cell >= kCells || p.clue[cell] != kNoClue) return false;
+  b.mark[cell] = b.mark[cell] == Mine ? Blank : Mine;
   return true;
 }
 
@@ -281,8 +289,8 @@ inline bool tidy(const Puzzle& p, Board& b) {
   return changed;
 }
 
-// Every board before the current one, for UNDO. In memory only. RESTART is one step too, so it
-// can be undone.
+// Every board before the current one, for UNDO. In memory only. START OVER is one step too, so
+// it can be undone.
 class History {
  public:
   static constexpr size_t kMax = 200;

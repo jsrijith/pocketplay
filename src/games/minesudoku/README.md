@@ -40,10 +40,12 @@ Each file holds 1,200 puzzles: 100 books of 12. Book 3, puzzle 7 is the 31st puz
 
 It's laid out as Queens is: the game opens on the board, at the puzzle you were on.
 
-- Tap a square once for a **mine** (a black disc), again for a **dot** (no mine), and a third time to blank it. Dots are only your notes: the puzzle is solved once every mine is marked, and nothing else.
+- **Hold** a square for under half a second (400 ms) to mark a **mine**, a black disc, and hold it again to take it off. The square gets a heavy border while the hold builds.
+- **Tap** a square for a small **dot**, meaning "no mine", and tap it again to take it off. A tap on a mine turns it into a dot.
+- Dots are only your notes: the puzzle is solved once every mine is marked, and nothing else.
 - The capsule shows the level and volume, the book and the puzzle, such as `EASY 1   BOOK 3  #7`, with a tick if you've solved it before. Under the board is how many mines you've marked.
 - **Mistakes it shows:** a row, column or box with more than 3 mines is named under the board, and a number with more mines marked around it than it says is framed. Whether a mine is in the wrong place it only says when all 27 are marked, or when you ask for a hint.
-- `UNDO` takes back your last tap, up to 200.
+- `UNDO` takes back your last mark, up to 200.
 - `HINT` takes off a wrong mine, or else a dot where a mine belongs, or else marks a mine. The square it changed is bracketed. `UNDO` can take it back.
 - `NEXT`, or the Down button, goes to the next puzzle, and the Up button to the one before. Both wrap round at the ends of the file, and a new puzzle starts blank.
 - `MORE` lists the six levels and volumes with how many of each you've solved. Tap one to play it, at the puzzle you were on there. A dimmed one has no file on the SD card. Under them is the book you're in: `-` and `+`, or Up and Down while `MORE` is open, go to the first puzzle of the book before or after. `MORE` also has `PREVIOUS`, `START OVER` (blanks the board, which `UNDO` can take back) and `RULES`.
@@ -56,7 +58,7 @@ All in `/.pocketplay/`:
 
 | Name | Holds |
 |---|---|
-| `minesudoku.sav` | The level and volume you're on, your place in every one, and the marks on the board. Written on every tap, so sleep or a flat battery brings back the same board. |
+| `minesudoku.sav` | The level and volume you're on, your place in every one, and the marks on the board. Written on every mark, so sleep or a flat battery brings back the same board. |
 | `minesudoku-solved.bin` | Which puzzles you've solved, one mark for each of the 7,200. |
 
 Places and solved marks go by level, volume and number in the file, so they stay right as long as the files aren't changed.

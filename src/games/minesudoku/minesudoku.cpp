@@ -73,8 +73,8 @@ const char* const MENU_LABELS[3] = {"PREVIOUS", "START OVER", "RULES"};
 constexpr const char* RULES_TEXT[] = {
     "EVERY ROW, EVERY COLUMN AND EVERY 3X3 BOX HOLDS EXACTLY 3 MINES.",
     "A NUMBER IS NEVER A MINE. IT SAYS HOW MANY OF THE 8 SQUARES AROUND IT ARE MINES.",
-    "TAP A SQUARE FOR A MINE, AGAIN FOR A DOT (NO MINE), AND AGAIN TO BLANK IT. IT'S SOLVED WHEN EVERY MINE IS "
-    "MARKED: DOTS ARE ONLY YOUR NOTES.",
+    "HOLD A SQUARE TO MARK A MINE, AND HOLD IT AGAIN TO TAKE IT OFF. TAP A SQUARE FOR A SMALL DOT, MEANING NO "
+    "MINE, AND TAP AGAIN TO TAKE IT OFF. IT'S SOLVED WHEN EVERY MINE IS MARKED: DOTS ARE ONLY YOUR NOTES.",
     "EVERY PUZZLE HAS ONE ANSWER, FOUND BY REASONING. THE BOOKS AND NUMBERS ARE THOSE OF THE PUZZLE FILES ON THE SD "
     "CARD. UP AND DOWN GO TO THE PREVIOUS AND NEXT PUZZLE.",
 };
@@ -166,6 +166,7 @@ class MineSudoku final : public Game {
     if (!hasFile(saved_.level, saved_.volume)) chooseAvailable();
     loadPuzzle(false);
     message_ = Message::Help;
+    pressCell_ = -1;
     mode_ = first ? Mode::Rules : Mode::Board;
   }
 
@@ -204,14 +205,27 @@ class MineSudoku final : public Game {
           return TapResult::Redraw;
       }
     }
-    if (!ready_ || solved()) return TapResult::Nothing;
-    const int cell = cellAt(x, y);
+    return mark(cellAt(x, y), ms::tapMark);
+  }
+
+  // A tap puts a small dot, "no mine", and a hold a mine, as Minesweeper's hold plants a flag.
+  bool usesHold() const override { return true; }
+
+  // The square under a finger gets a heavy border while a hold builds: on this panel an unmarked
+  // hold looks like a tap that missed.
+  TapResult onPress(int x, int y) override {
+    const int cell = playable(x, y);
     if (cell < 0) return TapResult::Nothing;
-    const ms::Board before = saved_.board;
-    if (!ms::cycle(puzzle_, saved_.board, cell)) return TapResult::Nothing;
-    history_.push(before);
-    hintCell_ = -1;
-    return moved(Message::Help);
+    pressCell_ = cell;
+    return TapResult::Redraw;
+  }
+
+  TapResult onHold(int x, int y) override { return mark(playable(x, y), ms::holdMark); }
+
+  TapResult onRelease() override {
+    if (pressCell_ < 0) return TapResult::Nothing;
+    pressCell_ = -1;
+    return TapResult::Redraw;
   }
 
   // As in Queens: on the board, Up and Down go to the previous and next puzzle. On MORE they
@@ -324,6 +338,24 @@ class MineSudoku final : public Game {
     if (!ms::parseLine(line, lineSize, puzzle_)) return;
     ms::tidy(puzzle_, saved_.board);
     ready_ = true;
+  }
+
+  // The square under a screen position, if it's on the board, can be marked and the puzzle is
+  // still being played; else -1.
+  int playable(int x, int y) const {
+    if (mode_ != Mode::Board || !ready_ || solved()) return -1;
+    const int cell = cellAt(x, y);
+    return cell >= 0 && puzzle_.clue[cell] == ms::kNoClue ? cell : -1;
+  }
+
+  // A tap's or a hold's mark on a square, kept for UNDO.
+  TapResult mark(int cell, bool (*how)(const ms::Puzzle&, ms::Board&, int)) {
+    if (mode_ != Mode::Board || !ready_ || solved() || cell < 0) return TapResult::Nothing;
+    const ms::Board before = saved_.board;
+    if (!how(puzzle_, saved_.board, cell)) return TapResult::Nothing;
+    history_.push(before);
+    hintCell_ = -1;
+    return moved(Message::Help);
   }
 
   bool canAct(Button b) const {
@@ -529,6 +561,7 @@ class MineSudoku final : public Game {
         fillDisc(frame, cx, cy, CLEAR_RADIUS);
       }
       if (i == hintCell_ && !solved()) drawBrackets(frame, cellLeft(i), cellTop(i));
+      if (i == pressCell_) drawRectOutline(frame, cellLeft(i) + 1, cellTop(i) + 1, CELL - 1, CELL - 1, ui::FRAME);
     }
   }
 
@@ -576,7 +609,7 @@ class MineSudoku final : public Game {
       }
     }
     if (ms::minesMarked(saved_.board) == ms::kMines) return "ALL 27 MARKED, BUT ONE IS WRONG.";
-    return "TAP: A MINE, THEN A DOT, THEN BLANK.";
+    return "TAP FOR A DOT, HOLD FOR A MINE.";
   }
 
   // Each level and volume with how many you've solved, the one you're on framed and one with no
@@ -692,6 +725,7 @@ class MineSudoku final : public Game {
   int fileChoice_ = -1;  // which level and volume file_ is, as choice()
   Message message_ = Message::Help;
   int hintCell_ = -1;
+  int pressCell_ = -1;  // the square under a finger that may become a hold
   Mode mode_ = Mode::Board;
   bool ready_ = false;  // puzzle_ is the puzzle at the current place
   bool cardReady_ = false;
