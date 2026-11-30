@@ -68,6 +68,7 @@ Read `DESIGN.md` before drawing anything, and use `tools/preview/run.sh` to see 
 3. Add one line to `game_list.inc`: `GAME(ticTacToe)`, and a row to the table above.
 4. Add a line to `tools/preview/screenshots.sh` with the taps that reach a screen of play, run `tools/preview/screenshots.sh <name>`, and add a `## Screenshot` section to the game's `README.md` like the other games'.
 5. In the root `README.md`, add a row to the table under "Games included" that fits the game (word, logic, chess, card and board, or tabletop companion), with its name linked to its `README.md`, and raise the count in the opening ("a home page of N games") to the number of lines in `game_list.inc`. If the game was ported, raise the count of games from its source in the same paragraph.
+6. In the root `README.md`'s "What's on the SD card", add a row for the game to the `/.pocketplay/` table with each file it saves, such as `sudoku.sav` and `sudoku-record.sav`, in the same order as "Games included". If the game reads files the player copies onto the SD card, add its folder to the tree and the folders table too.
 
 PlatformIO compiles every file under `src/`, so the build needs no changes. The game then appears on the home page and reopens after waking.
 

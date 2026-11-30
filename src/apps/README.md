@@ -22,6 +22,7 @@ apps/
 3. Add one line to `app_list.inc`: `APP(calculatorApp)`.
 4. Add a line to `tools/preview/screenshots.sh` with the taps that reach a screen of use, run `tools/preview/screenshots.sh apps/<name>`, and add a `## Screenshot` section to the app's `README.md` like Calculator's.
 5. Add a row to the table under "Apps included" in the root `README.md`, with the name linked to the app's `README.md`.
+6. In the root `README.md`'s "What's on the SD card", add a row for the app to the `/.pocketplay/` table with each file it saves. If the app reads files the player copies onto the SD card, such as PocketBGG's `config.txt`, add its folder to the tree and the folders table too.
 
 PlatformIO compiles every file under `src/`, so the build needs no changes. The app then appears on the APPS page and reopens after waking.
 

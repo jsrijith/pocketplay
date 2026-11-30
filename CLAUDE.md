@@ -81,6 +81,7 @@ It runs on top of nine `freeink-sdk` libraries (BatteryMonitor, BoardConfig, EIn
 - Pack values byte by byte instead of copying a struct, and raise the version when the layout changes.
 - Have `unpack` reject out-of-range values, and fall back to defaults rather than a half-restored game.
 - Erase a game's save when the game ends, or it gets offered for resume.
+- Keep the root README's "What's on the SD card" in step: a new, renamed or removed save or blob name changes its `/.pocketplay/` table, and a new folder the player copies files into, or a new file read from one, changes the folder tree and folders table.
 
 `storage::save()` writes a temp file, reads it back, then replaces the old save, and `load()` falls back to a valid temp file. Don't shortcut this: a power cut can come at any step, and opening a file for writing empties it. Saves hold up to 512 bytes. For more, `saveBlob()` and `loadBlob()` work the same way, with the data in PSRAM. Files the player copies onto the card, such as story files, are read with `listFolder()` and `readFile()`, which never write: keep them outside `/.pocketplay/`.
 
