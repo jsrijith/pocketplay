@@ -152,8 +152,34 @@ inline bool findPuzzle(const char* text, size_t size, int number, const char*& l
   return false;
 }
 
-// The puzzle's number in its file, and back.
-constexpr int puzzleNumber(int book, int puzzle) { return book * kPerBook + puzzle + 1; }  // book, puzzle from 0
+// How many puzzles a file holds.
+inline int countPuzzles(const char* text, size_t size) {
+  int count = 0;
+  size_t start = 0;
+  while (start < size) {
+    size_t end = start;
+    while (end < size && text[end] != '\n') end++;
+    if (isPuzzleLine(text + start, end - start)) count++;
+    start = end + 1;
+  }
+  return count;
+}
+
+// A puzzle's place in its file, from 0, as its book and its number in the book, both from 0.
+// The file's puzzle number, as findPuzzle() counts, is place + 1.
+constexpr int puzzleNumber(int book, int puzzle) { return book * kPerBook + puzzle + 1; }
+constexpr int bookOf(int place) { return place / kPerBook; }
+constexpr int inBook(int place) { return place % kPerBook; }
+
+// One place on, or back, wrapping round a file of `count` puzzles.
+constexpr int stepPlace(int place, int delta, int count) { return ((place + delta) % count + count) % count; }
+
+// The first puzzle of the book before or after, wrapping round the file's books. A file's last
+// book can be short, but it always has a first puzzle.
+constexpr int stepBook(int place, int delta, int count) {
+  const int books = (count + kPerBook - 1) / kPerBook;
+  return stepPlace(bookOf(place), delta, books) * kPerBook;
+}
 
 // What the player has put on a square. A clue square is always Blank.
 enum Mark : uint8_t { Blank = 0, Mine = 1, Clear = 2 };
@@ -211,6 +237,35 @@ inline bool solved(const Puzzle& p, const Board& b) {
     if ((b.mark[i] == Mine) != p.mine[i]) return false;
   }
   return true;
+}
+
+// What HINT did, from the answer the file gives: took off a mine that's wrong, else a dot where a
+// mine belongs, else marked a mine. The cell it changed is in `cell`.
+enum class Hint { None, WrongMine, WrongDot, Placed };
+
+inline Hint hint(const Puzzle& p, Board& b, int& cell) {
+  for (int i = 0; i < kCells; i++) {
+    if (b.mark[i] == Mine && !p.mine[i]) {
+      b.mark[i] = Blank;
+      cell = i;
+      return Hint::WrongMine;
+    }
+  }
+  for (int i = 0; i < kCells; i++) {
+    if (b.mark[i] == Clear && p.mine[i]) {
+      b.mark[i] = Blank;
+      cell = i;
+      return Hint::WrongDot;
+    }
+  }
+  for (int i = 0; i < kCells; i++) {
+    if (p.mine[i] && b.mark[i] != Mine) {
+      b.mark[i] = Mine;
+      cell = i;
+      return Hint::Placed;
+    }
+  }
+  return Hint::None;
 }
 
 // Drops any mark on a clue square or out of range, for a board saved against an edited file.

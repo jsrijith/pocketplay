@@ -222,40 +222,87 @@ static void testPlay() {
   CHECK(steps == ms::History::kMax);
 }
 
+static void testSteps() {
+  // Puzzles counted as findPuzzle() numbers them.
+  const std::string answer = answerString();
+  const std::string line = lineFor("p", cluesString(answer), answer);
+  std::string file = "# made up\n\n";
+  for (int k = 0; k < 30; k++) file += line + "\n";
+  CHECK(ms::countPuzzles(file.data(), file.size()) == 30);
+  CHECK(ms::countPuzzles("", 0) == 0);
+  CHECK(ms::countPuzzles("# only a comment\n\n", 18) == 0);
+
+  // Places, books and wrapping.
+  CHECK(ms::bookOf(0) == 0 && ms::inBook(0) == 0);
+  CHECK(ms::bookOf(30) == 2 && ms::inBook(30) == 6);  // book 3, puzzle 7
+  CHECK(ms::puzzleNumber(ms::bookOf(30), ms::inBook(30)) == 31);
+  CHECK(ms::stepPlace(0, -1, 1200) == 1199);
+  CHECK(ms::stepPlace(1199, 1, 1200) == 0);
+  CHECK(ms::stepPlace(5, 1, 30) == 6);
+  CHECK(ms::stepBook(30, 1, 1200) == 36);
+  CHECK(ms::stepBook(30, -1, 1200) == 12);
+  CHECK(ms::stepBook(5, -1, 1200) == 1188);     // book 1 back to book 100
+  CHECK(ms::stepBook(1195, 1, 1200) == 0);      // book 100 on to book 1
+  // A file of 30 has books of 12, 12 and 6, and the last still wraps.
+  CHECK(ms::stepBook(13, 1, 30) == 24);
+  CHECK(ms::stepBook(25, 1, 30) == 0);
+  CHECK(ms::stepBook(0, -1, 30) == 24);
+
+  // HINT: a wrong mine first, then a wrong dot, then a mine where one belongs.
+  ms::Puzzle p;
+  CHECK(parse(line, p));
+  int wrongMine = 0;
+  while (p.mine[wrongMine] || p.clue[wrongMine] != ms::kNoClue) wrongMine++;
+  int firstMine = 0;
+  while (!p.mine[firstMine]) firstMine++;
+  int secondMine = firstMine + 1;
+  while (!p.mine[secondMine]) secondMine++;
+  ms::Board b;
+  b.mark[wrongMine] = ms::Mine;
+  b.mark[secondMine] = ms::Clear;
+  int cell = -1;
+  CHECK(ms::hint(p, b, cell) == ms::Hint::WrongMine && cell == wrongMine && b.mark[wrongMine] == ms::Blank);
+  CHECK(ms::hint(p, b, cell) == ms::Hint::WrongDot && cell == secondMine && b.mark[secondMine] == ms::Blank);
+  CHECK(ms::hint(p, b, cell) == ms::Hint::Placed && cell == firstMine && b.mark[firstMine] == ms::Mine);
+  int hints = 1;
+  while (ms::hint(p, b, cell) == ms::Hint::Placed) hints++;
+  CHECK(hints == ms::kMines && ms::solved(p, b));
+  CHECK(ms::hint(p, b, cell) == ms::Hint::None);
+}
+
 static void testSave() {
   ms::Saved s;
   s.level = 2;
   s.volume = 1;
-  s.book = 99;
-  s.puzzle = 11;
-  s.playing = true;
+  s.place[0][0] = 0;
+  s.place[1][1] = 517;
+  s.place[2][1] = ms::kPerVolume - 1;
   for (int i = 0; i < ms::kCells; i++) s.board.mark[i] = static_cast<uint8_t>(i % 3);
   uint8_t data[ms::SAVE_BYTES];
   CHECK(ms::pack(s, data) == ms::SAVE_BYTES);
   ms::Saved back;
   CHECK(ms::unpack(ms::SAVE_VERSION, data, sizeof(data), back));
-  CHECK(back.level == 2 && back.volume == 1 && back.book == 99 && back.puzzle == 11 && back.playing);
+  CHECK(back.level == 2 && back.volume == 1);
+  CHECK(back.place[0][0] == 0 && back.place[1][1] == 517 && back.place[2][1] == ms::kPerVolume - 1 && back.place[1][0] == 0);
   CHECK(back.board == s.board);
 
   // Anything out of range is refused, and leaves the state alone.
-  ms::Saved untouched;
   auto refused = [&](size_t at, uint8_t value) {
     uint8_t bad[ms::SAVE_BYTES];
     std::memcpy(bad, data, sizeof(bad));
     bad[at] = value;
     ms::Saved out;
+    out.place[0][0] = 7;
     const bool ok = ms::unpack(ms::SAVE_VERSION, bad, sizeof(bad), out);
-    return !ok && out.level == untouched.level && !out.playing;
+    return !ok && out.level == 0 && out.place[0][0] == 7;
   };
   CHECK(refused(0, 3));
   CHECK(refused(1, 2));
-  CHECK(refused(2, 100));
-  CHECK(refused(3, 12));
-  CHECK(refused(4, 2));
-  CHECK(refused(5, 0xFF));                     // a mark of 3
-  CHECK(refused(5 + ms::kMarkBytes - 1, 0xFC));  // spare bits set
+  CHECK(refused(3, 0x05));                                        // place 0 of easy 1 as 1280
+  CHECK(refused(2 + ms::kPlaceBytes, 0xFF));                      // a mark of 3
+  CHECK(refused(2 + ms::kPlaceBytes + ms::kMarkBytes - 1, 0xFC)); // spare bits set
   ms::Saved out;
-  CHECK(!ms::unpack(ms::SAVE_VERSION + 1, data, sizeof(data), out));
+  CHECK(!ms::unpack(ms::SAVE_VERSION - 1, data, sizeof(data), out));
   CHECK(!ms::unpack(ms::SAVE_VERSION, data, sizeof(data) - 1, out));
 
   // The solved marks.
@@ -281,6 +328,7 @@ int main() {
   testParse();
   testNumbering();
   testPlay();
+  testSteps();
   testSave();
   std::printf("minesudoku: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;

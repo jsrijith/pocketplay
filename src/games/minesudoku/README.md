@@ -38,18 +38,28 @@ Each file holds 1,200 puzzles: 100 books of 12. Book 3, puzzle 7 is the 31st puz
 
 ## Getting around
 
-- **Menu:** choose the `LEVEL` and the `VOLUME`. A dimmed one has no file on the SD card. Step through the books with `-` and `+`, or the Up and Down buttons, which wrap around from book 100 to book 1. Tap one of the book's 12 numbers to play it. A tick marks a puzzle you've solved, and the line under them shows how many you've solved in this volume.
-- **A puzzle in progress** is framed on the menu, and `RESUME` returns to it. Starting a different puzzle lets it go. Looking through other levels, volumes and books doesn't.
-- **Board:** tap a square to mark it a mine (a black disc). Tap it again for a dot, meaning "no mine", and again to blank it. Dots are only your notes: the puzzle is solved once every mine is marked, and nothing else.
-- The capsule shows the level, volume, book and puzzle, with a tick if you've solved it before. Under it is how many mines you've marked.
-- **Mistakes it shows:** a row, column or box with more than 3 mines is named under the board, and a number with more mines marked around it than it says is framed. It doesn't say whether a mine is in the wrong place until every mine is marked.
-- `UNDO` takes back the last mark, and `RESTART` blanks the board, which `UNDO` can take back too. `NEXT` goes to the next puzzle, into the next book after a book's last.
-- When it's solved, the capsule turns black and says `SOLVED!`. `NEXT` plays the next puzzle.
-- `BACK` on the board returns to the menu, and on the menu to the home page. `RULES` on the menu explains the game.
+It's laid out as Queens is: the game opens on the board, at the puzzle you were on.
+
+- Tap a square once for a **mine** (a black disc), again for a **dot** (no mine), and a third time to blank it. Dots are only your notes: the puzzle is solved once every mine is marked, and nothing else.
+- The capsule shows the level and volume, the book and the puzzle, such as `EASY 1   BOOK 3  #7`, with a tick if you've solved it before. Under the board is how many mines you've marked.
+- **Mistakes it shows:** a row, column or box with more than 3 mines is named under the board, and a number with more mines marked around it than it says is framed. Whether a mine is in the wrong place it only says when all 27 are marked, or when you ask for a hint.
+- `UNDO` takes back your last tap, up to 200.
+- `HINT` takes off a wrong mine, or else a dot where a mine belongs, or else marks a mine. The square it changed is bracketed. `UNDO` can take it back.
+- `NEXT`, or the Down button, goes to the next puzzle, and the Up button to the one before. Both wrap round at the ends of the file, and a new puzzle starts blank.
+- `MORE` lists the six levels and volumes with how many of each you've solved. Tap one to play it, at the puzzle you were on there. A dimmed one has no file on the SD card. Under them is the book you're in: `-` and `+`, or Up and Down while `MORE` is open, go to the first puzzle of the book before or after. `MORE` also has `PREVIOUS`, `START OVER` (blanks the board, which `UNDO` can take back) and `RULES`.
+- Once solved, the capsule turns black and says `SOLVED`, and `NEXT` gives you the next puzzle.
+- `BACK` in the header returns to the home page. The board is kept, so you can finish it later.
 
 ## Saves
 
-`minesudoku.sav` in `/.pocketplay/` holds the puzzle you're playing and every mark on it, and is written after every tap, so sleep or a flat battery brings back the same board. Undo isn't kept. `minesudoku-solved.bin` holds which puzzles you've solved, one mark for each of the 7,200. Marks go by level, volume and number in the file, so they stay right as long as the files aren't changed.
+All in `/.pocketplay/`:
+
+| Name | Holds |
+|---|---|
+| `minesudoku.sav` | The level and volume you're on, your place in every one, and the marks on the board. Written on every tap, so sleep or a flat battery brings back the same board. |
+| `minesudoku-solved.bin` | Which puzzles you've solved, one mark for each of the 7,200. |
+
+Places and solved marks go by level, volume and number in the file, so they stay right as long as the files aren't changed.
 
 ## Credits
 

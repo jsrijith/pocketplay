@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/graphics.h"
@@ -24,70 +25,66 @@ constexpr const char* CARD_FOLDER = "/minesudoku";
 // Each level's part of the files' names: lime-<key>-V<volume>.tsv, as the source names them.
 constexpr const char* FILE_KEYS[ms::kLevels] = {"easy", "med", "hard"};
 constexpr size_t MAX_FILE = 512 * 1024;  // the source's are under 400 KB
+constexpr int CHOICES = ms::kLevels * ms::kVolumes;
 
+// The board, as Queens lays it out: the status capsule under the band, the board, the rule and
+// count, a message line, and four buttons along the bottom.
 constexpr int MARGIN = 16;
 constexpr int GAP = 12;
 constexpr int INNER_WIDTH = SCREEN_WIDTH - 2 * MARGIN;
-constexpr int BUTTON_TOP = SCREEN_HEIGHT - MARGIN - ui::PILL_HEIGHT;
-constexpr int TICK = 20;
-
-// The board, from the top: the status capsule, a line of counts, the grid, the message, and
-// three pills at the bottom.
 constexpr int STATUS_TOP = ui::CONTENT_TOP;
 constexpr int STATUS_HEIGHT = 44;
-constexpr int COUNT_TOP = STATUS_TOP + STATUS_HEIGHT + 4;
-constexpr int COUNT_HEIGHT = 30;
+constexpr int TICK = 20;  // the tick on a puzzle solved before
 constexpr int CELL = 47;
 constexpr int GRID_SIDE = ms::kSide * CELL + 2 * ui::BOARD_FRAME;
 constexpr int GRID_LEFT = (SCREEN_WIDTH - GRID_SIDE) / 2;
-constexpr int GRID_TOP = COUNT_TOP + COUNT_HEIGHT + 8;
+constexpr int GRID_TOP = STATUS_TOP + STATUS_HEIGHT + 8;
 constexpr int CELLS_LEFT = GRID_LEFT + ui::BOARD_FRAME;
 constexpr int CELLS_TOP = GRID_TOP + ui::BOARD_FRAME;
-constexpr int MESSAGE_TOP = GRID_TOP + GRID_SIDE + 8;
-constexpr int MESSAGE_HEIGHT = 30;
-constexpr int BOARD_BUTTONS = 3;
-constexpr int THIRD_WIDTH = (INNER_WIDTH - 2 * GAP) / 3;
+constexpr int LINE_HEIGHT = 24;
+constexpr int RULE_TOP = GRID_TOP + GRID_SIDE + 6;
+constexpr int COUNT_TOP = RULE_TOP + LINE_HEIGHT;
+constexpr int BUTTON_TOP = SCREEN_HEIGHT - MARGIN - ui::PILL_HEIGHT;
+constexpr int MESSAGE_TOP = COUNT_TOP + LINE_HEIGHT + 4;
+constexpr int MESSAGE_HEIGHT = BUTTON_TOP - 6 - MESSAGE_TOP;
+constexpr int BUTTONS = 4;
+constexpr int BUTTON_WIDTH = (INNER_WIDTH - (BUTTONS - 1) * GAP) / BUTTONS;
 constexpr int MINE_RADIUS = 13;
 constexpr int CLEAR_RADIUS = 3;
-static_assert(MESSAGE_TOP + MESSAGE_HEIGHT <= BUTTON_TOP - GAP, "the message fits above the pills");
+static_assert(MESSAGE_HEIGHT >= LINE_HEIGHT, "the message line fits above the buttons");
 
-// The menu, from the top: the level, the volume, the book, the book's 12 puzzles, a record
-// line, and RESUME and RULES at the bottom.
-constexpr int LABEL_HEIGHT = 24;
-constexpr int LEVEL_LABEL_TOP = ui::CONTENT_TOP;
-constexpr int LEVEL_TOP = LEVEL_LABEL_TOP + LABEL_HEIGHT;
-constexpr int VOLUME_LABEL_TOP = LEVEL_TOP + ui::PILL_HEIGHT + GAP;
-constexpr int VOLUME_TOP = VOLUME_LABEL_TOP + LABEL_HEIGHT;
-constexpr int BOOK_TOP = VOLUME_TOP + ui::PILL_HEIGHT + GAP + 8;
+// MORE: a row for each level and volume, and the book under them; then PREVIOUS and START OVER,
+// and RULES, anchored at the bottom.
+constexpr int ROW_STEP = ui::ROW_HEIGHT + ui::ROW_GAP;
+constexpr int BOOK_TOP = ui::CONTENT_TOP + CHOICES * ROW_STEP + 8;
 constexpr int STEP_WIDTH = 96;
-constexpr int GRID_COLUMNS = 4;
-constexpr int PICK_TOP = BOOK_TOP + ui::PILL_HEIGHT + GAP + 4;
-constexpr int PICK_WIDTH = (INNER_WIDTH - (GRID_COLUMNS - 1) * GAP) / GRID_COLUMNS;
-constexpr int PICK_HEIGHT = 80;
-constexpr int RECORD_TOP = PICK_TOP + 3 * PICK_HEIGHT + 2 * GAP + 8;
-constexpr int RECORD_HEIGHT = 26;
-constexpr int NOTE_TOP = RECORD_TOP + RECORD_HEIGHT;
 constexpr int HALF_WIDTH = (INNER_WIDTH - GAP) / 2;
-static_assert(NOTE_TOP + RECORD_HEIGHT <= BUTTON_TOP - 4, "the record and note lines fit above the pills");
+constexpr int MENU_PILLS_TOP = BUTTON_TOP - GAP - ui::PILL_HEIGHT;
+static_assert(BOOK_TOP + ui::PILL_HEIGHT + GAP <= MENU_PILLS_TOP, "MORE fits on the screen");
 
-enum class Mode { Menu, Board, Rules };
-enum BoardButton { UNDO, RESTART, NEXT };
-const char* const BOARD_LABELS[BOARD_BUTTONS] = {"UNDO", "RESTART", "NEXT"};
+enum class Mode { Board, More, Rules };
+enum Button { UNDO, HINT, NEXT, MORE };
+enum MenuPill { PREVIOUS, START_OVER, RULES };
+enum class Message { Help, WrongMine, WrongDot, Placed, Solved };
+
+const char* const LABELS[BUTTONS] = {"UNDO", "HINT", "NEXT", "MORE"};
+const char* const MENU_LABELS[3] = {"PREVIOUS", "START OVER", "RULES"};
 
 constexpr const char* RULES_TEXT[] = {
     "EVERY ROW, EVERY COLUMN AND EVERY 3X3 BOX HOLDS EXACTLY 3 MINES.",
     "A NUMBER IS NEVER A MINE. IT SAYS HOW MANY OF THE 8 SQUARES AROUND IT ARE MINES.",
-    "TAP A SQUARE TO MARK IT A MINE, TAP AGAIN FOR A DOT (NO MINE), AND AGAIN TO BLANK IT. "
-    "IT'S SOLVED WHEN EVERY MINE IS MARKED. DOTS ARE ONLY YOUR NOTES.",
-    "EVERY PUZZLE HAS ONE ANSWER, FOUND BY REASONING. THE BOOKS AND NUMBERS ARE THOSE OF THE "
-    "PUZZLE FILES ON THE SD CARD.",
+    "TAP A SQUARE FOR A MINE, AGAIN FOR A DOT (NO MINE), AND AGAIN TO BLANK IT. IT'S SOLVED WHEN EVERY MINE IS "
+    "MARKED: DOTS ARE ONLY YOUR NOTES.",
+    "EVERY PUZZLE HAS ONE ANSWER, FOUND BY REASONING. THE BOOKS AND NUMBERS ARE THOSE OF THE PUZZLE FILES ON THE SD "
+    "CARD. UP AND DOWN GO TO THE PREVIOUS AND NEXT PUZZLE.",
 };
 
-int boardButtonLeft(int b) { return MARGIN + b * (THIRD_WIDTH + GAP); }
-int levelLeft(int l) { return MARGIN + l * (THIRD_WIDTH + GAP); }
-int volumeLeft(int v) { return MARGIN + v * (HALF_WIDTH + GAP); }
-int pickLeft(int k) { return MARGIN + (k % GRID_COLUMNS) * (PICK_WIDTH + GAP); }
-int pickTop(int k) { return PICK_TOP + (k / GRID_COLUMNS) * (PICK_HEIGHT + GAP); }
+int buttonLeft(int b) { return MARGIN + b * (BUTTON_WIDTH + GAP); }
+// PREVIOUS and START OVER side by side, then RULES across the bottom.
+int menuPillLeft(int p) { return p == RULES ? MARGIN : MARGIN + p * (HALF_WIDTH + GAP); }
+int menuPillTop(int p) { return p == RULES ? BUTTON_TOP : MENU_PILLS_TOP; }
+int menuPillWidth(int p) { return p == RULES ? INNER_WIDTH : HALF_WIDTH; }
+int rowTop(int c) { return ui::CONTENT_TOP + c * ROW_STEP; }
 int cellLeft(int i) { return CELLS_LEFT + ms::colOf(i) * CELL; }
 int cellTop(int i) { return CELLS_TOP + ms::rowOf(i) * CELL; }
 
@@ -100,7 +97,37 @@ int cellAt(int x, int y) {
   return r * ms::kSide + c;
 }
 
+void drawTextRight(uint8_t* frame, Font font, int right, int top, int height, const char* text) {
+  ui::drawTextLeft(frame, font, right - textWidth(font, text), top, height, text);
+}
+
 void fillDisc(uint8_t* frame, int cx, int cy, int radius) { drawRing(frame, cx, cy, radius, radius, true); }
+
+// The dither of a dimmed control, one dot in four, inside a row that can't be chosen.
+void dimRow(uint8_t* frame, int top) {
+  const int left = ui::MARGIN;
+  const int width = SCREEN_WIDTH - 2 * ui::MARGIN;
+  for (int y = top + 2; y < top + ui::ROW_HEIGHT - 2; y++) {
+    for (int x = left + 2; x < left + width - 2; x++) {
+      if (x % 2 == 0 && y % 2 == 0) setPixel(frame, x, y, true);
+    }
+  }
+}
+
+// Corner brackets inside a square: the one a hint changed.
+void drawBrackets(uint8_t* frame, int left, int top) {
+  constexpr int arm = 10;
+  constexpr int w = 3;
+  const int l = left + 3, t = top + 3, r = left + CELL - 3, b = top + CELL - 3;
+  fillRect(frame, l, t, arm, w, true);
+  fillRect(frame, l, t, w, arm, true);
+  fillRect(frame, r - arm, t, arm, w, true);
+  fillRect(frame, r - w, t, w, arm, true);
+  fillRect(frame, l, b - w, arm, w, true);
+  fillRect(frame, l, b - arm, w, arm, true);
+  fillRect(frame, r - arm, b - w, arm, w, true);
+  fillRect(frame, r - w, b - arm, w, arm, true);
+}
 
 std::string lower(const std::string& s) {
   std::string out = s;
@@ -127,89 +154,78 @@ class MineSudoku final : public Game {
   const uint8_t* icon() const override { return minesudokuIcon::ICON; }
 
   // The card is looked at every time the game opens, so files copied on a computer count
-  // without a restart. A puzzle in progress opens on its board.
+  // without a restart. The rules show once, on the very first open.
   void open() override {
+    bool first = false;
     if (!loaded_) {
       loaded_ = true;
-      load();
+      first = !load();
     }
     scanCard();
-    note_ = nullptr;
-    solvedNow_ = false;
-    viewLevel_ = saved_.level;
-    viewVolume_ = saved_.volume;
-    viewBook_ = saved_.book;
-    if (saved_.playing && loadPuzzle(saved_)) {
-      if (ms::tidy(puzzle_, saved_.board)) persist();
-      mode_ = Mode::Board;
-      return;
-    }
-    if (saved_.playing) {
-      // The file went or changed: the puzzle can't be shown, so it's dropped.
-      saved_.playing = false;
-      persist();
-    }
-    chooseAvailable();
-    mode_ = Mode::Menu;
+    dropFile();
+    if (!hasFile(saved_.level, saved_.volume)) chooseAvailable();
+    loadPuzzle(false);
+    message_ = Message::Help;
+    mode_ = first ? Mode::Rules : Mode::Board;
   }
 
   TapResult onTap(int x, int y) override {
+    if (ui::isOnBack(x, y)) {
+      if (mode_ == Mode::Board) return TapResult::Leave;
+      mode_ = Mode::Board;
+      return TapResult::Redraw;
+    }
     switch (mode_) {
-      case Mode::Menu:
-        return tapMenu(x, y);
       case Mode::Rules:
-        if (ui::isOnBack(x, y)) {
-          mode_ = Mode::Menu;
+        if (ui::isInBox(x, y, MARGIN, BUTTON_TOP, INNER_WIDTH, ui::PILL_HEIGHT)) {
+          mode_ = Mode::Board;
           return TapResult::Redraw;
         }
         return TapResult::Nothing;
+      case Mode::More:
+        return tapMore(x, y);
       case Mode::Board:
         break;
     }
-    if (ui::isOnBack(x, y)) {
-      mode_ = Mode::Menu;
-      note_ = nullptr;
-      return TapResult::Redraw;
-    }
-    for (int b = 0; b < BOARD_BUTTONS; b++) {
-      if (!ui::isInBox(x, y, boardButtonLeft(b), BUTTON_TOP, THIRD_WIDTH, ui::PILL_HEIGHT)) continue;
-      if (!canAct(static_cast<BoardButton>(b))) return TapResult::Nothing;
-      switch (static_cast<BoardButton>(b)) {
+    for (int b = 0; b < BUTTONS; b++) {
+      if (!ui::isInBox(x, y, buttonLeft(b), BUTTON_TOP, BUTTON_WIDTH, ui::PILL_HEIGHT)) continue;
+      if (!canAct(static_cast<Button>(b))) return TapResult::Nothing;
+      switch (static_cast<Button>(b)) {
         case UNDO:
           history_.undo(saved_.board);
-          persist();
-          return TapResult::Redraw;
-        case RESTART:
-          history_.push(saved_.board);
-          saved_.board = ms::Board{};
-          persist();
-          return TapResult::Redraw;
+          hintCell_ = -1;
+          return moved(Message::Help);
+        case HINT:
+          return hint();
         case NEXT:
-          return next();
+          return step(1);
+        case MORE:
+          mode_ = Mode::More;
+          return TapResult::Redraw;
       }
     }
-    if (solvedNow_) return TapResult::Nothing;
+    if (!ready_ || solved()) return TapResult::Nothing;
     const int cell = cellAt(x, y);
     if (cell < 0) return TapResult::Nothing;
     const ms::Board before = saved_.board;
     if (!ms::cycle(puzzle_, saved_.board, cell)) return TapResult::Nothing;
     history_.push(before);
-    if (ms::solved(puzzle_, saved_.board)) return finish();
-    persist();
-    return TapResult::Redraw;
+    hintCell_ = -1;
+    return moved(Message::Help);
   }
 
-  // On the menu, Up and Down step through the books.
-  TapResult onUpPressed() override { return mode_ == Mode::Menu && anyFile() ? stepBook(-1) : TapResult::Nothing; }
-  TapResult onDownPressed() override { return mode_ == Mode::Menu && anyFile() ? stepBook(1) : TapResult::Nothing; }
+  // As in Queens: on the board, Up and Down go to the previous and next puzzle. On MORE they
+  // step through the books.
+  TapResult onUpPressed() override { return arrow(-1); }
+  TapResult onDownPressed() override { return arrow(1); }
 
   void draw(uint8_t* frame) override {
     switch (mode_) {
-      case Mode::Menu:
-        drawMenu(frame);
-        return;
       case Mode::Rules:
         drawRules(frame);
+        return;
+      case Mode::More:
+        drawMore(frame);
         return;
       case Mode::Board:
         drawBoard(frame);
@@ -225,20 +241,17 @@ class MineSudoku final : public Game {
 
  private:
   bool hasFile(int level, int volume) const { return !fileName_[level][volume].empty(); }
-  bool hasLevel(int level) const {
-    for (int v = 0; v < ms::kVolumes; v++) {
-      if (hasFile(level, v)) return true;
-    }
-    return false;
-  }
   bool anyFile() const {
-    for (int l = 0; l < ms::kLevels; l++) {
-      if (hasLevel(l)) return true;
+    for (int c = 0; c < CHOICES; c++) {
+      if (hasFile(c / ms::kVolumes, c % ms::kVolumes)) return true;
     }
     return false;
   }
-  static int numberOf(const ms::Saved& s) { return ms::puzzleNumber(s.book, s.puzzle); }
-  int number() const { return numberOf(saved_); }
+  int choice() const { return saved_.level * ms::kVolumes + saved_.volume; }
+  int place() const { return saved_.place[saved_.level][saved_.volume]; }
+  void setPlace(int p) { saved_.place[saved_.level][saved_.volume] = static_cast<uint16_t>(p); }
+  int count() const { return fileCount_ > 0 ? fileCount_ : ms::kPerVolume; }
+  bool solved() const { return ready_ && ms::solved(puzzle_, saved_.board); }
 
   // Which of the six files are on the card, by name, whatever the case the card reports.
   void scanCard() {
@@ -257,304 +270,240 @@ class MineSudoku final : public Game {
     }
   }
 
-  // The menu's level and volume moved to ones on the card, if the chosen ones aren't.
+  // The first level and volume with a file, when the current one has none.
   void chooseAvailable() {
-    if (hasFile(viewLevel_, viewVolume_)) return;
-    for (int v = 0; v < ms::kVolumes; v++) {
-      if (hasFile(viewLevel_, v)) {
-        viewVolume_ = v;
+    for (int c = 0; c < CHOICES; c++) {
+      if (hasFile(c / ms::kVolumes, c % ms::kVolumes)) {
+        saved_.level = static_cast<uint8_t>(c / ms::kVolumes);
+        saved_.volume = static_cast<uint8_t>(c % ms::kVolumes);
         return;
       }
     }
-    for (int l = 0; l < ms::kLevels; l++) {
-      for (int v = 0; v < ms::kVolumes; v++) {
-        if (hasFile(l, v)) {
-          viewLevel_ = l;
-          viewVolume_ = v;
-          return;
-        }
-      }
-    }
   }
 
-  // Reads the chosen puzzle from its file. Kept in memory, so the file is read only when the
-  // puzzle changes. False, with note_ saying why, if it can't be had.
-  bool loadPuzzle(const ms::Saved& s) {
-    const int key = ms::Solved::index(s.level, s.volume, numberOf(s));
-    if (puzzleKey_ == key) return true;
-    if (!hasFile(s.level, s.volume)) {
-      note_ = "THAT FILE ISN'T ON THE SD CARD.";
-      return false;
-    }
-    const std::string path = std::string(CARD_FOLDER) + "/" + fileName_[s.level][s.volume];
+  void dropFile() {
+    file_.reset();
+    fileSize_ = 0;
+    fileCount_ = 0;
+    fileChoice_ = -1;
+  }
+
+  // The current level and volume's file, kept in PSRAM while it's the one in use, so stepping
+  // through its puzzles doesn't read the card each time.
+  bool readFile() {
+    if (fileChoice_ == choice()) return true;
+    dropFile();
+    if (!hasFile(saved_.level, saved_.volume)) return false;
+    const std::string path = std::string(CARD_FOLDER) + "/" + fileName_[saved_.level][saved_.volume];
     size_t size = 0;
-    const storage::Blob data = storage::readFile(path.c_str(), MAX_FILE, size);
-    if (!data) {
-      note_ = "THE FILE COULDN'T BE READ.";
-      return false;
+    storage::Blob data = storage::readFile(path.c_str(), MAX_FILE, size);
+    if (!data) return false;
+    file_ = std::move(data);
+    fileSize_ = size;
+    fileCount_ = ms::countPuzzles(reinterpret_cast<const char*>(file_.get()), fileSize_);
+    fileChoice_ = choice();
+    return true;
+  }
+
+  // The puzzle at the current place onto the board. With `fresh`, the board starts blank, as for
+  // a puzzle just moved to; otherwise the saved marks are kept, tidied to the puzzle. ready_ says
+  // whether there's a puzzle to play.
+  void loadPuzzle(bool fresh) {
+    ready_ = false;
+    history_.clear();
+    hintCell_ = -1;
+    if (fresh) saved_.board = ms::Board{};
+    if (!readFile() || fileCount_ == 0) return;
+    if (place() >= fileCount_) {
+      setPlace(0);
+      saved_.board = ms::Board{};
     }
     const char* line = nullptr;
     size_t lineSize = 0;
-    if (!ms::findPuzzle(reinterpret_cast<const char*>(data.get()), size, numberOf(s), line, lineSize)) {
-      note_ = "THE FILE HAS NO PUZZLE WITH THAT NUMBER.";
-      return false;
-    }
-    if (!ms::parseLine(line, lineSize, puzzle_)) {
-      note_ = "THAT PUZZLE'S LINE IN THE FILE ISN'T RIGHT.";
-      return false;
-    }
-    puzzleKey_ = key;
-    return true;
+    if (!ms::findPuzzle(reinterpret_cast<const char*>(file_.get()), fileSize_, place() + 1, line, lineSize)) return;
+    if (!ms::parseLine(line, lineSize, puzzle_)) return;
+    ms::tidy(puzzle_, saved_.board);
+    ready_ = true;
   }
 
-  bool isCurrent(int level, int volume, int book, int puzzle) const {
-    return saved_.playing && saved_.level == level && saved_.volume == volume && saved_.book == book && saved_.puzzle == puzzle;
-  }
-
-  // Opens a puzzle on its board: the one in progress as it was, any other from the start, which
-  // lets the one in progress go. False, with note_ saying why, if it can't be read.
-  bool start(int level, int volume, int book, int puzzle) {
-    const bool same = isCurrent(level, volume, book, puzzle);
-    ms::Saved wanted = saved_;
-    wanted.level = static_cast<uint8_t>(level);
-    wanted.volume = static_cast<uint8_t>(volume);
-    wanted.book = static_cast<uint8_t>(book);
-    wanted.puzzle = static_cast<uint8_t>(puzzle);
-    if (!loadPuzzle(wanted)) return false;
-    if (!same) {
-      wanted.board = ms::Board{};
-      history_.clear();
-    }
-    wanted.playing = true;
-    saved_ = wanted;
-    viewLevel_ = level;
-    viewVolume_ = volume;
-    viewBook_ = book;
-    solvedNow_ = false;
-    note_ = nullptr;
-    mode_ = Mode::Board;
-    persist();
-    return true;
-  }
-
-  // The next puzzle, into the next book after a book's last, and back to book 1 after book 100.
-  // One that can't be read goes back to the menu, which says why.
-  TapResult next() {
-    int book = saved_.book;
-    int puzzle = saved_.puzzle + 1;
-    if (puzzle == ms::kPerBook) {
-      puzzle = 0;
-      book = (book + 1) % ms::kBooks;
-    }
-    if (!start(saved_.level, saved_.volume, book, puzzle)) {
-      viewBook_ = book;
-      mode_ = Mode::Menu;
-    }
-    return TapResult::RedrawFull;
-  }
-
-  // Solved: the tick is kept, and the save no longer offers this puzzle to resume. The board
-  // stays on screen until BACK or NEXT.
-  TapResult finish() {
-    solvedNow_ = true;
-    saved_.playing = false;
-    history_.clear();
-    persist();
-    if (solved_.set(saved_.level, saved_.volume, number())) persistSolved();
-    return TapResult::RedrawFull;
-  }
-
-  bool canAct(BoardButton b) const {
+  bool canAct(Button b) const {
     switch (b) {
       case UNDO:
-        return !solvedNow_ && history_.canUndo();
-      case RESTART:
-        return !solvedNow_ && ms::minesMarked(saved_.board) + clearMarked() > 0;
+        return ready_ && !solved() && history_.canUndo();
+      case HINT:
+        return ready_ && !solved();
       case NEXT:
+        return fileCount_ > 0;
+      case MORE:
         return true;
     }
     return false;
   }
 
-  int clearMarked() const {
-    int n = 0;
-    for (int i = 0; i < ms::kCells; i++) n += saved_.board.mark[i] == ms::Clear ? 1 : 0;
-    return n;
-  }
-
-  TapResult stepBook(int delta) {
-    viewBook_ = (viewBook_ + ms::kBooks + delta) % ms::kBooks;
-    note_ = nullptr;
+  // A mark changed: saved at once, and a solve counted.
+  TapResult moved(Message message) {
+    message_ = message;
+    if (solved()) {
+      message_ = Message::Solved;
+      hintCell_ = -1;
+      history_.clear();
+      persist();
+      if (solved_.set(saved_.level, saved_.volume, place() + 1)) persistSolved();
+      return TapResult::RedrawFull;
+    }
+    persist();
     return TapResult::Redraw;
   }
 
-  TapResult tapMenu(int x, int y) {
-    if (ui::isOnBack(x, y)) return TapResult::Leave;
-    if (ui::isInBox(x, y, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) {
-      mode_ = Mode::Rules;
+  TapResult hint() {
+    const ms::Board before = saved_.board;
+    int cell = -1;
+    const ms::Hint what = ms::hint(puzzle_, saved_.board, cell);
+    if (what == ms::Hint::None) return TapResult::Nothing;
+    history_.push(before);
+    hintCell_ = cell;
+    return moved(what == ms::Hint::WrongMine  ? Message::WrongMine
+                 : what == ms::Hint::WrongDot ? Message::WrongDot
+                                              : Message::Placed);
+  }
+
+  // Another puzzle in the same level and volume, starting blank.
+  TapResult goTo(int newPlace) {
+    if (fileCount_ == 0) return TapResult::Nothing;
+    setPlace(newPlace);
+    loadPuzzle(true);
+    message_ = Message::Help;
+    persist();
+    return TapResult::RedrawFull;
+  }
+
+  TapResult step(int delta) { return goTo(ms::stepPlace(place(), delta, count())); }
+
+  TapResult arrow(int delta) {
+    if (mode_ == Mode::Board) return step(delta);
+    if (mode_ == Mode::More && fileCount_ > 0) {
+      goTo(ms::stepBook(place(), delta, count()));
       return TapResult::Redraw;
-    }
-    if (ui::isInBox(x, y, MARGIN, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) {
-      if (!saved_.playing) return TapResult::Nothing;
-      return start(saved_.level, saved_.volume, saved_.book, saved_.puzzle) ? TapResult::RedrawFull : TapResult::Redraw;
-    }
-    if (!anyFile()) return TapResult::Nothing;
-    for (int l = 0; l < ms::kLevels; l++) {
-      if (!ui::isInBox(x, y, levelLeft(l), LEVEL_TOP, THIRD_WIDTH, ui::PILL_HEIGHT)) continue;
-      if (l == viewLevel_ || !hasLevel(l)) return TapResult::Nothing;
-      viewLevel_ = l;
-      chooseAvailable();
-      note_ = nullptr;
-      return TapResult::Redraw;
-    }
-    for (int v = 0; v < ms::kVolumes; v++) {
-      if (!ui::isInBox(x, y, volumeLeft(v), VOLUME_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) continue;
-      if (v == viewVolume_ || !hasFile(viewLevel_, v)) return TapResult::Nothing;
-      viewVolume_ = v;
-      note_ = nullptr;
-      return TapResult::Redraw;
-    }
-    if (ui::isInBox(x, y, MARGIN, BOOK_TOP, STEP_WIDTH, ui::PILL_HEIGHT)) return stepBook(-1);
-    if (ui::isInBox(x, y, MARGIN + INNER_WIDTH - STEP_WIDTH, BOOK_TOP, STEP_WIDTH, ui::PILL_HEIGHT)) return stepBook(1);
-    for (int k = 0; k < ms::kPerBook; k++) {
-      if (!ui::isInBox(x, y, pickLeft(k), pickTop(k), PICK_WIDTH, PICK_HEIGHT)) continue;
-      return start(viewLevel_, viewVolume_, viewBook_, k) ? TapResult::RedrawFull : TapResult::Redraw;
     }
     return TapResult::Nothing;
   }
 
-  void drawMenu(uint8_t* frame) const {
-    ui::drawBand(frame, name(), nullptr, true);
-    if (!anyFile()) {
-      const char* text = cardReady_
-                             ? "NO PUZZLES ON THE SD CARD YET. COPY LIME-EASY-V1.TSV AND THE OTHER PUZZLE FILES INTO "
-                               "THE /MINESUDOKU FOLDER, AS THE GAME'S README SAYS, THEN OPEN THE GAME AGAIN."
-                             : "NO SD CARD. PUZZLES ARE READ FROM THE /MINESUDOKU FOLDER ON THE SD CARD.";
-      drawWrapped(frame, Font::Size20, MARGIN, ui::CONTENT_TOP + 24, INNER_WIDTH, text, Align::Center);
-      ui::drawDimmedPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, "RESUME");
-      ui::drawPill(frame, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, "RULES", false);
-      return;
+  TapResult tapMore(int x, int y) {
+    for (int c = 0; c < CHOICES; c++) {
+      if (!ui::isInBox(x, y, ui::MARGIN, rowTop(c), SCREEN_WIDTH - 2 * ui::MARGIN, ui::ROW_HEIGHT)) continue;
+      const int level = c / ms::kVolumes, volume = c % ms::kVolumes;
+      if (!hasFile(level, volume)) return TapResult::Nothing;
+      mode_ = Mode::Board;
+      if (c == choice()) return TapResult::Redraw;
+      saved_.level = static_cast<uint8_t>(level);
+      saved_.volume = static_cast<uint8_t>(volume);
+      loadPuzzle(true);
+      message_ = Message::Help;
+      persist();
+      return TapResult::RedrawFull;
     }
-
-    ui::drawTextLeft(frame, Font::Size14, MARGIN, LEVEL_LABEL_TOP, LABEL_HEIGHT, "LEVEL");
-    for (int l = 0; l < ms::kLevels; l++) {
-      drawChoice(frame, levelLeft(l), LEVEL_TOP, THIRD_WIDTH, ms::kLevelNames[l], l == viewLevel_, hasLevel(l));
+    if (fileCount_ > 0) {
+      if (ui::isInBox(x, y, MARGIN, BOOK_TOP, STEP_WIDTH, ui::PILL_HEIGHT)) return arrow(-1);
+      if (ui::isInBox(x, y, MARGIN + INNER_WIDTH - STEP_WIDTH, BOOK_TOP, STEP_WIDTH, ui::PILL_HEIGHT)) return arrow(1);
     }
-    ui::drawTextLeft(frame, Font::Size14, MARGIN, VOLUME_LABEL_TOP, LABEL_HEIGHT, "VOLUME");
-    for (int v = 0; v < ms::kVolumes; v++) {
-      char label[16];
-      std::snprintf(label, sizeof(label), "VOLUME %d", v + 1);
-      drawChoice(frame, volumeLeft(v), VOLUME_TOP, HALF_WIDTH, label, v == viewVolume_, hasFile(viewLevel_, v));
-    }
-
-    // The steps are signs, drawn a cut bigger than a pill's label so they can be read.
-    ui::drawPill(frame, MARGIN, BOOK_TOP, STEP_WIDTH, "", false);
-    drawTextInBox(frame, Font::Size30, MARGIN, BOOK_TOP, STEP_WIDTH, ui::PILL_HEIGHT, "-");
-    ui::drawPill(frame, MARGIN + INNER_WIDTH - STEP_WIDTH, BOOK_TOP, STEP_WIDTH, "", false);
-    drawTextInBox(frame, Font::Size30, MARGIN + INNER_WIDTH - STEP_WIDTH, BOOK_TOP, STEP_WIDTH, ui::PILL_HEIGHT, "+");
-    char text[64];
-    std::snprintf(text, sizeof(text), "BOOK %d", viewBook_ + 1);
-    drawTextInBox(frame, Font::Size30, MARGIN + STEP_WIDTH, BOOK_TOP, INNER_WIDTH - 2 * STEP_WIDTH, ui::PILL_HEIGHT, text);
-
-    // The book's puzzles: a tick on each solved, and the one in progress framed.
-    for (int k = 0; k < ms::kPerBook; k++) {
-      const int left = pickLeft(k), top = pickTop(k);
-      const bool current = isCurrent(viewLevel_, viewVolume_, viewBook_, k);
-      drawRectOutline(frame, left, top, PICK_WIDTH, PICK_HEIGHT, current ? ui::FRAME : ui::HAIRLINE);
-      std::snprintf(text, sizeof(text), "%d", k + 1);
-      drawTextInBox(frame, Font::Size30, left, top, PICK_WIDTH, PICK_HEIGHT, text);
-      if (solved_.get(viewLevel_, viewVolume_, ms::puzzleNumber(viewBook_, k))) {
-        ui::drawTick(frame, left + PICK_WIDTH - TICK - 8, top + 8, TICK);
+    for (int p = 0; p < 3; p++) {
+      if (!ui::isInBox(x, y, menuPillLeft(p), menuPillTop(p), menuPillWidth(p), ui::PILL_HEIGHT)) continue;
+      switch (static_cast<MenuPill>(p)) {
+        case PREVIOUS:
+          if (fileCount_ == 0) return TapResult::Nothing;
+          mode_ = Mode::Board;
+          return step(-1);
+        case START_OVER:
+          // Clears every mark without asking, as Queens does: it's already a second tap. UNDO
+          // can take it back.
+          if (!ready_ || !anyMark()) return TapResult::Nothing;
+          history_.push(saved_.board);
+          saved_.board = ms::Board{};
+          hintCell_ = -1;
+          mode_ = Mode::Board;
+          message_ = Message::Help;
+          persist();
+          return TapResult::RedrawFull;
+        case RULES:
+          mode_ = Mode::Rules;
+          return TapResult::Redraw;
       }
     }
-
-    std::snprintf(text, sizeof(text), "%s VOLUME %d: SOLVED %d OF %d", ms::kLevelNames[viewLevel_], viewVolume_ + 1,
-                  solved_.count(viewLevel_, viewVolume_), ms::kPerVolume);
-    drawLine(frame, RECORD_TOP, text);
-    if (note_ != nullptr) {
-      drawLine(frame, NOTE_TOP, note_);
-    } else if (saved_.playing) {
-      std::snprintf(text, sizeof(text), "IN PROGRESS: %s VOL %d, BOOK %d, #%d", ms::kLevelNames[saved_.level],
-                    saved_.volume + 1, saved_.book + 1, saved_.puzzle + 1);
-      drawLine(frame, NOTE_TOP, text);
-    } else {
-      drawLine(frame, NOTE_TOP, "TAP A NUMBER TO PLAY.");
-    }
-
-    if (saved_.playing) {
-      ui::drawPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, "RESUME", true);
-    } else {
-      ui::drawDimmedPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, "RESUME");
-    }
-    ui::drawPill(frame, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, "RULES", false);
+    return TapResult::Nothing;
   }
 
-  // A line under the puzzles, a cut smaller if it needs it to fit, never shortened.
-  static void drawLine(uint8_t* frame, int top, const char* text) {
-    const Font font = textWidth(Font::Size14, text) <= INNER_WIDTH ? Font::Size14 : Font::Size10;
-    ui::drawTextLeft(frame, font, MARGIN, top, RECORD_HEIGHT, text);
-  }
-
-  // A pill in a row of choices: filled when chosen, outlined when it can be, dimmed when its file
-  // isn't on the card.
-  static void drawChoice(uint8_t* frame, int left, int top, int width, const char* label, bool chosen, bool available) {
-    if (!available) {
-      ui::drawDimmedPill(frame, left, top, width, label);
-    } else {
-      ui::drawPill(frame, left, top, width, label, chosen);
+  bool anyMark() const {
+    for (int i = 0; i < ms::kCells; i++) {
+      if (saved_.board.mark[i] != ms::Blank) return true;
     }
-  }
-
-  void drawRules(uint8_t* frame) const {
-    ui::drawBand(frame, "RULES", nullptr, true);
-    int top = ui::CONTENT_TOP + 8;
-    for (const char* text : RULES_TEXT) {
-      top += drawWrapped(frame, Font::Size14, MARGIN, top, INNER_WIDTH, text) + 16;
-    }
+    return false;
   }
 
   void drawBoard(uint8_t* frame) const {
     ui::drawBand(frame, name(), nullptr, true);
 
-    // Outlined while playing, and solid once solved, with the full refresh.
+    // Outlined while playing, and solid once solved: a fill that appears once, with the full
+    // refresh, is the payoff.
+    const bool won = solved();
     char text[64];
-    if (solvedNow_) {
-      std::snprintf(text, sizeof(text), "SOLVED!  BOOK %d  #%d", saved_.book + 1, saved_.puzzle + 1);
+    if (!ready_) {
+      std::snprintf(text, sizeof(text), "NO PUZZLE");
+    } else if (won) {
+      std::snprintf(text, sizeof(text), "SOLVED   BOOK %d  #%d", ms::bookOf(place()) + 1, ms::inBook(place()) + 1);
+    } else {
+      std::snprintf(text, sizeof(text), "%s %d   BOOK %d  #%d", ms::kLevelNames[saved_.level], saved_.volume + 1,
+                    ms::bookOf(place()) + 1, ms::inBook(place()) + 1);
+    }
+    if (won) {
       fillRect(frame, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, true);
     } else {
-      std::snprintf(text, sizeof(text), "%s  VOL %d  BOOK %d  #%d", ms::kLevelNames[saved_.level], saved_.volume + 1,
-                    saved_.book + 1, saved_.puzzle + 1);
       drawRectOutline(frame, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, 2);
     }
-    const bool ticked = !solvedNow_ && solved_.get(saved_.level, saved_.volume, number());
+    // A tick on a puzzle solved before, met again unsolved. The text centres in the room left
+    // of it, a cut smaller if it has to be.
+    const bool ticked = ready_ && !won && solved_.get(saved_.level, saved_.volume, place() + 1);
     const int room = ticked ? INNER_WIDTH - TICK - 20 : INNER_WIDTH;
     const Font font = textWidth(Font::Size20, text) <= room - 8 ? Font::Size20 : Font::Size14;
-    drawTextInBox(frame, font, MARGIN, STATUS_TOP, room, STATUS_HEIGHT, text, !solvedNow_);
+    drawTextInBox(frame, font, MARGIN, STATUS_TOP, room, STATUS_HEIGHT, text, !won);
     if (ticked) ui::drawTick(frame, MARGIN + INNER_WIDTH - 12 - TICK, STATUS_TOP + (STATUS_HEIGHT - TICK) / 2, TICK);
-
-    std::snprintf(text, sizeof(text), "MINES MARKED: %d OF %d", ms::minesMarked(saved_.board), ms::kMines);
-    drawTextInBox(frame, Font::Size14, MARGIN, COUNT_TOP, INNER_WIDTH, COUNT_HEIGHT, text);
 
     drawGrid(frame);
 
-    const char* message = messageText(text, sizeof(text));
-    const Font messageFont = textWidth(Font::Size14, message) <= INNER_WIDTH ? Font::Size14 : Font::Size10;
-    drawTextInBox(frame, messageFont, MARGIN, MESSAGE_TOP, INNER_WIDTH, MESSAGE_HEIGHT, message);
+    if (ready_) {
+      ui::drawTextLeft(frame, Font::Size14, MARGIN, RULE_TOP, LINE_HEIGHT, "3 MINES PER ROW, COLUMN AND BOX.");
+      std::snprintf(text, sizeof(text), "%d OF %d MINES MARKED", ms::minesMarked(saved_.board), ms::kMines);
+      ui::drawTextLeft(frame, Font::Size14, MARGIN, COUNT_TOP, LINE_HEIGHT, text);
 
-    for (int b = 0; b < BOARD_BUTTONS; b++) {
-      if (canAct(static_cast<BoardButton>(b))) {
-        ui::drawPill(frame, boardButtonLeft(b), BUTTON_TOP, THIRD_WIDTH, BOARD_LABELS[b], true);
+      // One line at Size20 when it fits, else wrapped at Size14, centred either way.
+      char buffer[64];
+      const char* message = messageText(buffer, sizeof(buffer));
+      if (textWidth(Font::Size20, message) <= INNER_WIDTH) {
+        drawTextInBox(frame, Font::Size20, MARGIN, MESSAGE_TOP, INNER_WIDTH, MESSAGE_HEIGHT, message);
       } else {
-        ui::drawDimmedPill(frame, boardButtonLeft(b), BUTTON_TOP, THIRD_WIDTH, BOARD_LABELS[b]);
+        const int height = wrappedHeight(Font::Size14, INNER_WIDTH, message);
+        drawWrapped(frame, Font::Size14, MARGIN, MESSAGE_TOP + (MESSAGE_HEIGHT - height) / 2, INNER_WIDTH, message, Align::Center);
+      }
+    }
+
+    for (int b = 0; b < BUTTONS; b++) {
+      if (canAct(static_cast<Button>(b))) {
+        ui::drawPill(frame, buttonLeft(b), BUTTON_TOP, BUTTON_WIDTH, LABELS[b], true);
+      } else {
+        ui::drawDimmedPill(frame, buttonLeft(b), BUTTON_TOP, BUTTON_WIDTH, LABELS[b]);
       }
     }
   }
 
   // Hairlines between squares and rules between boxes, inside the board's frame. Clues are
   // numbers, framed when more mines are marked around them than they say. A mine is a black
-  // disc, the player's own mark, and a clear square a small dot.
+  // disc, the player's own mark, and a clear square a small dot. The square a hint changed is
+  // bracketed until the next mark.
   void drawGrid(uint8_t* frame) const {
     drawRectOutline(frame, GRID_LEFT, GRID_TOP, GRID_SIDE, GRID_SIDE, ui::BOARD_FRAME);
+    if (!ready_) {
+      drawEmpty(frame);
+      return;
+    }
     const int span = ms::kSide * CELL;
     for (int k = 1; k < ms::kSide; k++) {
       const bool box = k % ms::kBox == 0;
@@ -569,7 +518,9 @@ class MineSudoku final : public Game {
       if (puzzle_.clue[i] != ms::kNoClue) {
         char digit[2] = {static_cast<char>('0' + puzzle_.clue[i]), '\0'};
         drawTextInBox(frame, Font::Size30, cellLeft(i), cellTop(i), CELL, CELL, digit);
-        if (ms::clueOverfull(puzzle_, saved_.board, i)) drawRectOutline(frame, cellLeft(i) + 2, cellTop(i) + 2, CELL - 3, CELL - 3, ui::RULE);
+        if (ms::clueOverfull(puzzle_, saved_.board, i)) {
+          drawRectOutline(frame, cellLeft(i) + 2, cellTop(i) + 2, CELL - 3, CELL - 3, ui::RULE);
+        }
         continue;
       }
       if (saved_.board.mark[i] == ms::Mine) {
@@ -577,11 +528,40 @@ class MineSudoku final : public Game {
       } else if (saved_.board.mark[i] == ms::Clear) {
         fillDisc(frame, cx, cy, CLEAR_RADIUS);
       }
+      if (i == hintCell_ && !solved()) drawBrackets(frame, cellLeft(i), cellTop(i));
     }
   }
 
+  // With nothing to play, the board says where the puzzles go, in the room it has.
+  void drawEmpty(uint8_t* frame) const {
+    const char* text;
+    if (!cardReady_) {
+      text = "NO SD CARD. PUZZLES ARE READ FROM THE /MINESUDOKU FOLDER ON THE SD CARD.";
+    } else if (!anyFile()) {
+      text = "NO PUZZLES ON THE SD CARD YET. COPY LIME-EASY-V1.TSV AND THE OTHER PUZZLE FILES INTO THE /MINESUDOKU "
+             "FOLDER, AS THE GAME'S README SAYS, THEN OPEN THE GAME AGAIN.";
+    } else {
+      text = "THIS PUZZLE COULDN'T BE READ FROM ITS FILE. MORE CHOOSES ANOTHER LEVEL OR VOLUME.";
+    }
+    const int inset = 24;
+    const int width = ms::kSide * CELL - 2 * inset;
+    const int top = CELLS_TOP + (ms::kSide * CELL - wrappedHeight(Font::Size20, width, text)) / 2;
+    drawWrapped(frame, Font::Size20, CELLS_LEFT + inset, top, width, text, Align::Center);
+  }
+
   const char* messageText(char* buffer, size_t size) const {
-    if (solvedNow_) return "SOLVED! NEXT FOR ANOTHER.";
+    if (solved()) return "SOLVED! NEXT FOR ANOTHER.";
+    switch (message_) {
+      case Message::WrongMine:
+        return "HINT: A WRONG MINE CAME OFF.";
+      case Message::WrongDot:
+        return "HINT: A MINE BELONGS WHERE THAT DOT WAS.";
+      case Message::Placed:
+        return "HINT: A MINE BELONGS THERE.";
+      case Message::Solved:
+      case Message::Help:
+        break;
+    }
     const int unit = ms::overfullUnit(saved_.board);
     if (unit >= 0) {
       char nameText[16];
@@ -595,24 +575,92 @@ class MineSudoku final : public Game {
         return buffer;
       }
     }
-    if (ms::minesMarked(saved_.board) == ms::kMines) return "ALL 27 MINES ARE MARKED, BUT ONE IS WRONG.";
+    if (ms::minesMarked(saved_.board) == ms::kMines) return "ALL 27 MARKED, BUT ONE IS WRONG.";
     return "TAP: A MINE, THEN A DOT, THEN BLANK.";
   }
 
-  void load() {
-    if (!storage::ready()) return;
+  // Each level and volume with how many you've solved, the one you're on framed and one with no
+  // file dimmed; the book you're in; then the lesser actions.
+  void drawMore(uint8_t* frame) const {
+    ui::drawBand(frame, "MORE", nullptr, true);
+    const int width = SCREEN_WIDTH - 2 * ui::MARGIN;
+    char text[40];
+    for (int c = 0; c < CHOICES; c++) {
+      const int level = c / ms::kVolumes, volume = c % ms::kVolumes;
+      const int top = rowTop(c);
+      const bool present = hasFile(level, volume);
+      if (!present) dimRow(frame, top);
+      std::snprintf(text, sizeof(text), "%s VOL %d", ms::kLevelNames[level], volume + 1);
+      ui::drawRow(frame, top, text, nullptr);
+      if (present && c == choice()) drawRectOutline(frame, ui::MARGIN, top, width, ui::ROW_HEIGHT, ui::FRAME);
+      if (present) {
+        std::snprintf(text, sizeof(text), "SOLVED %d/%d", solved_.count(level, volume), ms::kPerVolume);
+      } else {
+        std::snprintf(text, sizeof(text), "NO FILE");
+      }
+      drawTextRight(frame, Font::Size14, ui::MARGIN + width - 14, top, ui::ROW_HEIGHT, text);
+    }
+
+    // The book you're in, stepped with - and +, or Up and Down. The steps are signs, drawn a cut
+    // bigger than a pill's label so they can be read.
+    const bool books = fileCount_ > 0;
+    const int plusLeft = MARGIN + INNER_WIDTH - STEP_WIDTH;
+    if (books) {
+      ui::drawPill(frame, MARGIN, BOOK_TOP, STEP_WIDTH, "", false);
+      ui::drawPill(frame, plusLeft, BOOK_TOP, STEP_WIDTH, "", false);
+    } else {
+      ui::drawDimmedPill(frame, MARGIN, BOOK_TOP, STEP_WIDTH, "");
+      ui::drawDimmedPill(frame, plusLeft, BOOK_TOP, STEP_WIDTH, "");
+    }
+    drawTextInBox(frame, Font::Size30, MARGIN, BOOK_TOP, STEP_WIDTH, ui::PILL_HEIGHT, "-");
+    drawTextInBox(frame, Font::Size30, plusLeft, BOOK_TOP, STEP_WIDTH, ui::PILL_HEIGHT, "+");
+    std::snprintf(text, sizeof(text), "BOOK %d", ms::bookOf(place()) + 1);
+    drawTextInBox(frame, Font::Size30, MARGIN + STEP_WIDTH, BOOK_TOP, INNER_WIDTH - 2 * STEP_WIDTH, ui::PILL_HEIGHT,
+                  books ? text : "NO BOOKS");
+
+    for (int p = 0; p < 3; p++) {
+      const bool can = p == PREVIOUS ? books : p == START_OVER ? ready_ && anyMark() : true;
+      if (can) {
+        ui::drawPill(frame, menuPillLeft(p), menuPillTop(p), menuPillWidth(p), MENU_LABELS[p], p != RULES);
+      } else {
+        ui::drawDimmedPill(frame, menuPillLeft(p), menuPillTop(p), menuPillWidth(p), MENU_LABELS[p]);
+      }
+    }
+  }
+
+  void drawRules(uint8_t* frame) const {
+    ui::drawBand(frame, "HOW TO PLAY", nullptr, true);
+    // Size20 if every paragraph fits above PLAY, else Size14.
+    constexpr int PARAGRAPH_GAP = 16;
+    const int room = BUTTON_TOP - GAP - ui::CONTENT_TOP;
+    int needed = 0;
+    for (const char* paragraph : RULES_TEXT) needed += wrappedHeight(Font::Size20, INNER_WIDTH, paragraph) + PARAGRAPH_GAP;
+    const Font font = needed - PARAGRAPH_GAP <= room ? Font::Size20 : Font::Size14;
+    int top = ui::CONTENT_TOP;
+    for (const char* paragraph : RULES_TEXT) top += drawWrapped(frame, font, MARGIN, top, INNER_WIDTH, paragraph) + PARAGRAPH_GAP;
+    ui::drawPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "PLAY", true);
+  }
+
+  // True if there was a save of either kind, so the rules aren't shown again.
+  bool load() {
+    if (!storage::ready()) return true;
+    bool found = false;
     uint8_t data[ms::SAVE_BYTES];
     uint8_t version = 0;
     size_t size = 0;
-    if (storage::load(SAVE_FILE, version, data, sizeof(data), size) && !ms::unpack(version, data, size, saved_)) {
-      Serial.println("Ignoring saved Mine Sudoku game");
+    if (storage::load(SAVE_FILE, version, data, sizeof(data), size)) {
+      found = true;
+      if (!ms::unpack(version, data, size, saved_)) Serial.println("Ignoring saved Mine Sudoku board");
     }
     const storage::Blob blob = storage::loadBlob(SOLVED_BLOB, size);
-    if (blob && !ms::unpackSolved(blob.get(), size, solved_)) Serial.println("Ignoring Mine Sudoku's solved puzzles");
+    if (blob) {
+      found = true;
+      if (!ms::unpackSolved(blob.get(), size, solved_)) Serial.println("Ignoring Mine Sudoku's solved puzzles");
+    }
+    return found;
   }
 
-  // Saved on every change. The save also says where the menu opens, the last puzzle played, so
-  // it's never erased; playing is false once a puzzle is solved, so it isn't offered again.
+  // The save is your place in every level and volume, so it outlasts a solved puzzle.
   void persist() {
     if (!storage::ready()) {
       saveFailed_ = false;
@@ -636,17 +684,16 @@ class MineSudoku final : public Game {
   ms::Saved saved_;
   ms::Solved solved_;
   ms::Puzzle puzzle_{};
-  int puzzleKey_ = -1;  // which puzzle puzzle_ holds, as Solved::index
   ms::History history_;
   std::string fileName_[ms::kLevels][ms::kVolumes];
-  const char* note_ = nullptr;
-  // What the menu shows. Looking through levels, volumes and books doesn't touch the puzzle in
-  // progress; starting another one does.
-  int viewLevel_ = 0;
-  int viewVolume_ = 0;
-  int viewBook_ = 0;
-  Mode mode_ = Mode::Menu;
-  bool solvedNow_ = false;
+  storage::Blob file_;
+  size_t fileSize_ = 0;
+  int fileCount_ = 0;    // puzzles in file_, 0 with none read
+  int fileChoice_ = -1;  // which level and volume file_ is, as choice()
+  Message message_ = Message::Help;
+  int hintCell_ = -1;
+  Mode mode_ = Mode::Board;
+  bool ready_ = false;  // puzzle_ is the puzzle at the current place
   bool cardReady_ = false;
   bool loaded_ = false;
   bool saveFailed_ = false;
