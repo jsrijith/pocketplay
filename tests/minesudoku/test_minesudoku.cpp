@@ -255,27 +255,6 @@ static void testSteps() {
   CHECK(ms::stepBook(13, 1, 30) == 24);
   CHECK(ms::stepBook(25, 1, 30) == 0);
   CHECK(ms::stepBook(0, -1, 30) == 24);
-
-  // HINT: a wrong mine first, then a wrong dot, then a mine where one belongs.
-  ms::Puzzle p;
-  CHECK(parse(line, p));
-  int wrongMine = 0;
-  while (p.mine[wrongMine] || p.clue[wrongMine] != ms::kNoClue) wrongMine++;
-  int firstMine = 0;
-  while (!p.mine[firstMine]) firstMine++;
-  int secondMine = firstMine + 1;
-  while (!p.mine[secondMine]) secondMine++;
-  ms::Board b;
-  b.mark[wrongMine] = ms::Mine;
-  b.mark[secondMine] = ms::Clear;
-  int cell = -1;
-  CHECK(ms::hint(p, b, cell) == ms::Hint::WrongMine && cell == wrongMine && b.mark[wrongMine] == ms::Blank);
-  CHECK(ms::hint(p, b, cell) == ms::Hint::WrongDot && cell == secondMine && b.mark[secondMine] == ms::Blank);
-  CHECK(ms::hint(p, b, cell) == ms::Hint::Placed && cell == firstMine && b.mark[firstMine] == ms::Mine);
-  int hints = 1;
-  while (ms::hint(p, b, cell) == ms::Hint::Placed) hints++;
-  CHECK(hints == ms::kMines && ms::solved(p, b));
-  CHECK(ms::hint(p, b, cell) == ms::Hint::None);
 }
 
 static void testSave() {

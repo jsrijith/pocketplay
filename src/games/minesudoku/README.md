@@ -44,9 +44,8 @@ It's laid out as Queens is: the game opens on the board, at the puzzle you were 
 - **Tap** a square for a small **dot**, meaning "no mine", and tap it again to take it off. A tap on a mine turns it into a dot.
 - Dots are only your notes: the puzzle is solved once every mine is marked, and nothing else.
 - The capsule shows the level and volume, the book and the puzzle, such as `EASY 1   BOOK 3  #7`, with a tick if you've solved it before. Under the board is how many mines you've marked.
-- **Mistakes it shows:** a row, column or box with more than 3 mines is named under the board, and a number with more mines marked around it than it says is framed. Whether a mine is in the wrong place it only says when all 27 are marked, or when you ask for a hint.
+- **Mistakes it shows:** a row, column or box with more than 3 mines is named under the board, and a number with more mines marked around it than it says is framed. Whether a mine is in the wrong place it only says when all 27 are marked.
 - `UNDO` takes back your last mark, up to 200.
-- `HINT` takes off a wrong mine, or else a dot where a mine belongs, or else marks a mine. The square it changed is bracketed. `UNDO` can take it back.
 - `NEXT`, or the Down button, goes to the next puzzle, and the Up button to the one before. Both wrap round at the ends of the file, and a new puzzle starts blank.
 - `MORE` lists the six levels and volumes with how many of each you've solved. Tap one to play it, at the puzzle you were on there. A dimmed one has no file on the SD card. Under them is the book you're in: `-` and `+`, or Up and Down while `MORE` is open, go to the first puzzle of the book before or after. `MORE` also has `PREVIOUS`, `START OVER` (blanks the board, which `UNDO` can take back) and `RULES`.
 - Once solved, the capsule turns black and says `SOLVED`, and `NEXT` gives you the next puzzle.

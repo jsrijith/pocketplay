@@ -27,7 +27,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 |---|---|
 | [**D&Diagrams**](src/games/dungeon/README.md) | 64 dungeon logic puzzles: place walls so the numbers, monsters and treasure all fit. |
 | [**Sudoku**](src/games/sudoku/README.md) | Puzzles made on the device at four levels, graded by the hardest technique they need, with pencil marks, undo and hints. |
-| [**Mine Sudoku**](src/games/minesudoku/README.md) | Find the 27 mines on a 9x9 grid from the numbers, with exactly three in every row, column and box. Easy, medium and hard puzzles from files you copy onto the SD card, numbered by volume, book and puzzle, with undo, hints and solved ticks. |
+| [**Mine Sudoku**](src/games/minesudoku/README.md) | Find the 27 mines on a 9x9 grid from the numbers, with exactly three in every row, column and box. Easy, medium and hard puzzles from files you copy onto the SD card, numbered by volume, book and puzzle, with undo and solved ticks. |
 | [**Suguru**](src/games/suguru/README.md) | 800 logic puzzles from 5x5 to 8x8 in four banks. Fill each outlined region with 1 up to its size, and never let touching squares match. |
 | [**Queens**](src/games/queens/README.md) | 1200 logic puzzles: one queen (or, in Star Battle, two stars) in every row, column and outlined region, none touching. Six sizes from 6x6 to 10x10, with hints. |
 | [**Nonograms**](src/games/nonogram/README.md) | Picture logic puzzles, filling cells to match the row and column clues, 600 of them in four sizes, with X marks, undo and half-done puzzles kept. |

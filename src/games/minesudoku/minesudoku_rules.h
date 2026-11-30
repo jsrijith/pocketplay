@@ -247,35 +247,6 @@ inline bool solved(const Puzzle& p, const Board& b) {
   return true;
 }
 
-// What HINT did, from the answer the file gives: took off a mine that's wrong, else a dot where a
-// mine belongs, else marked a mine. The cell it changed is in `cell`.
-enum class Hint { None, WrongMine, WrongDot, Placed };
-
-inline Hint hint(const Puzzle& p, Board& b, int& cell) {
-  for (int i = 0; i < kCells; i++) {
-    if (b.mark[i] == Mine && !p.mine[i]) {
-      b.mark[i] = Blank;
-      cell = i;
-      return Hint::WrongMine;
-    }
-  }
-  for (int i = 0; i < kCells; i++) {
-    if (b.mark[i] == Clear && p.mine[i]) {
-      b.mark[i] = Blank;
-      cell = i;
-      return Hint::WrongDot;
-    }
-  }
-  for (int i = 0; i < kCells; i++) {
-    if (p.mine[i] && b.mark[i] != Mine) {
-      b.mark[i] = Mine;
-      cell = i;
-      return Hint::Placed;
-    }
-  }
-  return Hint::None;
-}
-
 // Drops any mark on a clue square or out of range, for a board saved against an edited file.
 // True if it changed anything.
 inline bool tidy(const Puzzle& p, Board& b) {

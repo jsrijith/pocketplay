@@ -28,7 +28,7 @@ constexpr size_t MAX_FILE = 512 * 1024;  // the source's are under 400 KB
 constexpr int CHOICES = ms::kLevels * ms::kVolumes;
 
 // The board, as Queens lays it out: the status capsule under the band, the board, the rule and
-// count, a message line, and four buttons along the bottom.
+// count, a message line, and three buttons along the bottom.
 constexpr int MARGIN = 16;
 constexpr int GAP = 12;
 constexpr int INNER_WIDTH = SCREEN_WIDTH - 2 * MARGIN;
@@ -47,7 +47,7 @@ constexpr int COUNT_TOP = RULE_TOP + LINE_HEIGHT;
 constexpr int BUTTON_TOP = SCREEN_HEIGHT - MARGIN - ui::PILL_HEIGHT;
 constexpr int MESSAGE_TOP = COUNT_TOP + LINE_HEIGHT + 4;
 constexpr int MESSAGE_HEIGHT = BUTTON_TOP - 6 - MESSAGE_TOP;
-constexpr int BUTTONS = 4;
+constexpr int BUTTONS = 3;
 constexpr int BUTTON_WIDTH = (INNER_WIDTH - (BUTTONS - 1) * GAP) / BUTTONS;
 constexpr int MINE_RADIUS = 13;
 constexpr int CLEAR_RADIUS = 3;
@@ -63,11 +63,10 @@ constexpr int MENU_PILLS_TOP = BUTTON_TOP - GAP - ui::PILL_HEIGHT;
 static_assert(BOOK_TOP + ui::PILL_HEIGHT + GAP <= MENU_PILLS_TOP, "MORE fits on the screen");
 
 enum class Mode { Board, More, Rules };
-enum Button { UNDO, HINT, NEXT, MORE };
+enum Button { UNDO, NEXT, MORE };
 enum MenuPill { PREVIOUS, START_OVER, RULES };
-enum class Message { Help, WrongMine, WrongDot, Placed, Solved };
 
-const char* const LABELS[BUTTONS] = {"UNDO", "HINT", "NEXT", "MORE"};
+const char* const LABELS[BUTTONS] = {"UNDO", "NEXT", "MORE"};
 const char* const MENU_LABELS[3] = {"PREVIOUS", "START OVER", "RULES"};
 
 constexpr const char* RULES_TEXT[] = {
@@ -114,21 +113,6 @@ void dimRow(uint8_t* frame, int top) {
   }
 }
 
-// Corner brackets inside a square: the one a hint changed.
-void drawBrackets(uint8_t* frame, int left, int top) {
-  constexpr int arm = 10;
-  constexpr int w = 3;
-  const int l = left + 3, t = top + 3, r = left + CELL - 3, b = top + CELL - 3;
-  fillRect(frame, l, t, arm, w, true);
-  fillRect(frame, l, t, w, arm, true);
-  fillRect(frame, r - arm, t, arm, w, true);
-  fillRect(frame, r - w, t, w, arm, true);
-  fillRect(frame, l, b - w, arm, w, true);
-  fillRect(frame, l, b - arm, w, arm, true);
-  fillRect(frame, r - arm, b - w, arm, w, true);
-  fillRect(frame, r - w, b - arm, w, arm, true);
-}
-
 std::string lower(const std::string& s) {
   std::string out = s;
   for (char& c : out) {
@@ -165,7 +149,6 @@ class MineSudoku final : public Game {
     dropFile();
     if (!hasFile(saved_.level, saved_.volume)) chooseAvailable();
     loadPuzzle(false);
-    message_ = Message::Help;
     pressCell_ = -1;
     mode_ = first ? Mode::Rules : Mode::Board;
   }
@@ -194,10 +177,7 @@ class MineSudoku final : public Game {
       switch (static_cast<Button>(b)) {
         case UNDO:
           history_.undo(saved_.board);
-          hintCell_ = -1;
-          return moved(Message::Help);
-        case HINT:
-          return hint();
+          return moved();
         case NEXT:
           return step(1);
         case MORE:
@@ -325,7 +305,6 @@ class MineSudoku final : public Game {
   void loadPuzzle(bool fresh) {
     ready_ = false;
     history_.clear();
-    hintCell_ = -1;
     if (fresh) saved_.board = ms::Board{};
     if (!readFile() || fileCount_ == 0) return;
     if (place() >= fileCount_) {
@@ -354,16 +333,13 @@ class MineSudoku final : public Game {
     const ms::Board before = saved_.board;
     if (!how(puzzle_, saved_.board, cell)) return TapResult::Nothing;
     history_.push(before);
-    hintCell_ = -1;
-    return moved(Message::Help);
+    return moved();
   }
 
   bool canAct(Button b) const {
     switch (b) {
       case UNDO:
         return ready_ && !solved() && history_.canUndo();
-      case HINT:
-        return ready_ && !solved();
       case NEXT:
         return fileCount_ > 0;
       case MORE:
@@ -373,11 +349,8 @@ class MineSudoku final : public Game {
   }
 
   // A mark changed: saved at once, and a solve counted.
-  TapResult moved(Message message) {
-    message_ = message;
+  TapResult moved() {
     if (solved()) {
-      message_ = Message::Solved;
-      hintCell_ = -1;
       history_.clear();
       persist();
       if (solved_.set(saved_.level, saved_.volume, place() + 1)) persistSolved();
@@ -387,24 +360,11 @@ class MineSudoku final : public Game {
     return TapResult::Redraw;
   }
 
-  TapResult hint() {
-    const ms::Board before = saved_.board;
-    int cell = -1;
-    const ms::Hint what = ms::hint(puzzle_, saved_.board, cell);
-    if (what == ms::Hint::None) return TapResult::Nothing;
-    history_.push(before);
-    hintCell_ = cell;
-    return moved(what == ms::Hint::WrongMine  ? Message::WrongMine
-                 : what == ms::Hint::WrongDot ? Message::WrongDot
-                                              : Message::Placed);
-  }
-
   // Another puzzle in the same level and volume, starting blank.
   TapResult goTo(int newPlace) {
     if (fileCount_ == 0) return TapResult::Nothing;
     setPlace(newPlace);
     loadPuzzle(true);
-    message_ = Message::Help;
     persist();
     return TapResult::RedrawFull;
   }
@@ -430,7 +390,6 @@ class MineSudoku final : public Game {
       saved_.level = static_cast<uint8_t>(level);
       saved_.volume = static_cast<uint8_t>(volume);
       loadPuzzle(true);
-      message_ = Message::Help;
       persist();
       return TapResult::RedrawFull;
     }
@@ -451,9 +410,7 @@ class MineSudoku final : public Game {
           if (!ready_ || !anyMark()) return TapResult::Nothing;
           history_.push(saved_.board);
           saved_.board = ms::Board{};
-          hintCell_ = -1;
           mode_ = Mode::Board;
-          message_ = Message::Help;
           persist();
           return TapResult::RedrawFull;
         case RULES:
@@ -528,8 +485,8 @@ class MineSudoku final : public Game {
 
   // Hairlines between squares and rules between boxes, inside the board's frame. Clues are
   // numbers, framed when more mines are marked around them than they say. A mine is a black
-  // disc, the player's own mark, and a clear square a small dot. The square a hint changed is
-  // bracketed until the next mark.
+  // disc, the player's own mark, and a clear square a small dot. The square under a finger gets
+  // a heavy border while a hold builds.
   void drawGrid(uint8_t* frame) const {
     drawRectOutline(frame, GRID_LEFT, GRID_TOP, GRID_SIDE, GRID_SIDE, ui::BOARD_FRAME);
     if (!ready_) {
@@ -560,7 +517,6 @@ class MineSudoku final : public Game {
       } else if (saved_.board.mark[i] == ms::Clear) {
         fillDisc(frame, cx, cy, CLEAR_RADIUS);
       }
-      if (i == hintCell_ && !solved()) drawBrackets(frame, cellLeft(i), cellTop(i));
       if (i == pressCell_) drawRectOutline(frame, cellLeft(i) + 1, cellTop(i) + 1, CELL - 1, CELL - 1, ui::FRAME);
     }
   }
@@ -584,17 +540,6 @@ class MineSudoku final : public Game {
 
   const char* messageText(char* buffer, size_t size) const {
     if (solved()) return "SOLVED! NEXT FOR ANOTHER.";
-    switch (message_) {
-      case Message::WrongMine:
-        return "HINT: A WRONG MINE CAME OFF.";
-      case Message::WrongDot:
-        return "HINT: A MINE BELONGS WHERE THAT DOT WAS.";
-      case Message::Placed:
-        return "HINT: A MINE BELONGS THERE.";
-      case Message::Solved:
-      case Message::Help:
-        break;
-    }
     const int unit = ms::overfullUnit(saved_.board);
     if (unit >= 0) {
       char nameText[16];
@@ -723,8 +668,6 @@ class MineSudoku final : public Game {
   size_t fileSize_ = 0;
   int fileCount_ = 0;    // puzzles in file_, 0 with none read
   int fileChoice_ = -1;  // which level and volume file_ is, as choice()
-  Message message_ = Message::Help;
-  int hintCell_ = -1;
   int pressCell_ = -1;  // the square under a finger that may become a hold
   Mode mode_ = Mode::Board;
   bool ready_ = false;  // puzzle_ is the puzzle at the current place
