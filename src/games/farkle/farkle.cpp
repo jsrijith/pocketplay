@@ -52,14 +52,41 @@ static_assert(TRAY_TOP + SMALL + 8 <= MESSAGE_TOP, "the tray fits above the mess
 // A die's pips in a 3x3 lattice: bit 8 is the top left, bit 0 the bottom right.
 constexpr uint16_t PIPS[7] = {0, 0b000010000, 0b100000001, 0b100010001, 0b101000101, 0b101010101, 0b101101101};
 
-constexpr const char* RULES_TEXT[] = {
-    "TWO PLAYERS TAKE TURNS. THE FIRST TO BANK 10,000 GIVES THE OTHER ONE LAST TURN, THEN THE HIGHER SCORE WINS.",
-    "ROLL, THEN TAP THE SCORING DICE TO SET ASIDE AT LEAST ONE. ROLL THE REST TO SCORE MORE, OR BANK THE TURN'S "
-    "POINTS. A ROLL WITH NOTHING TO SET ASIDE IS A FARKLE: THE TURN'S POINTS ARE LOST.",
-    "YOUR FIRST BANK MUST BE 500 OR MORE. SET ASIDE ALL SIX AND YOU ROLL ALL SIX AGAIN: HOT DICE.",
-    "A 1: 100.  A 5: 50.  THREE OF A KIND: 100 X THE FACE, AND THREE 1S 1,000.  FOUR, FIVE OR SIX OF A KIND: "
-    "THAT X 2, X 4 OR X 8.  1 TO 6: 1,500.  THREE PAIRS: 750.",
+// HOW TO PLAY, page 1: the rules, one short line each.
+constexpr const char* RULE_LINES[] = {
+    "ROLL, AND SET ASIDE DICE THAT SCORE.",
+    "ROLL THE REST, OR BANK YOUR POINTS.",
+    "NOTHING SCORES? FARKLE! TURN LOST.",
+    "ALL SIX SCORED? ROLL ALL SIX AGAIN.",
+    "FIRST BANK: 500 OR MORE.",
+    "FIRST TO 10,000 WINS.",
 };
+
+// Page 2: each way to score, as the dice and their points.
+struct ScoreRow {
+  uint8_t faces[6];
+  int n;
+  const char* label;
+};
+
+constexpr ScoreRow SCORE_ROWS[] = {
+    {{1}, 1, "100"},
+    {{5}, 1, "50"},
+    {{4, 4, 4}, 3, "FACE X 100"},
+    {{1, 1, 1}, 3, "300"},
+    {{4, 4, 4, 4}, 4, "1,000"},
+    {{4, 4, 4, 4, 4}, 5, "2,000"},
+    {{4, 4, 4, 4, 4, 4}, 6, "3,000"},
+    {{1, 2, 3, 4, 5, 6}, 6, "1,500"},
+    {{2, 2, 3, 3, 6, 6}, 6, "1,500"},
+    {{3, 3, 3, 3, 6, 6}, 6, "1,500"},
+    {{2, 2, 2, 5, 5, 5}, 6, "2,500"},
+};
+constexpr int SCORE_ROW_COUNT = sizeof(SCORE_ROWS) / sizeof(SCORE_ROWS[0]);
+constexpr int RULE_DIE = 40;
+constexpr int RULE_DIE_GAP = 6;
+constexpr int SCORE_ROW_HEIGHT = 54;
+static_assert(ui::CONTENT_TOP + SCORE_ROW_COUNT * SCORE_ROW_HEIGHT <= BUTTON_TOP - GAP, "the scoring fits above DONE");
 
 enum class Mode { Menu, Board, Result, Rules, Confirm };
 
@@ -110,6 +137,21 @@ void drawPips(uint8_t* frame, int left, int top, int side, int face) {
   }
 }
 
+// A small die, with pips big enough to read: the tray's and the scoring page's.
+void drawSmallDie(uint8_t* frame, int left, int top, int side, int face) {
+  drawRoundRectOutline(frame, left, top, side, side, side / 6, 2);
+  if (face < 1 || face > fk::kFaces) return;
+  const int pip = side / 5;
+  const int inset = side / 7;
+  const int xs[3] = {left + inset, left + (side - pip) / 2, left + side - inset - pip};
+  const int ys[3] = {top + inset, top + (side - pip) / 2, top + side - inset - pip};
+  for (int row = 0; row < 3; row++) {
+    for (int column = 0; column < 3; column++) {
+      if (PIPS[face] & (1u << (8 - (row * 3 + column)))) fillRoundRect(frame, xs[column], ys[row], pip, pip, pip / 2, true);
+    }
+  }
+}
+
 class Farkle final : public Game {
  public:
   const char* name() const override { return "FARKLE"; }
@@ -130,8 +172,10 @@ class Farkle final : public Game {
       case Mode::Confirm:
         return tapConfirm(x, y);
       case Mode::Rules:
-        if (ui::isOnBack(x, y) || ui::isInBox(x, y, MARGIN, BUTTON_TOP, INNER_WIDTH, ui::PILL_HEIGHT)) return show(Mode::Menu);
-        return TapResult::Nothing;
+        if (ui::isOnBack(x, y)) return show(Mode::Menu);
+        if (!ui::isInBox(x, y, MARGIN, BUTTON_TOP, INNER_WIDTH, ui::PILL_HEIGHT)) return TapResult::Nothing;
+        if (rulesPage_ == 0) return turnRulesPage(1);
+        return show(Mode::Menu);
       case Mode::Result:
         return tapResult(x, y);
       case Mode::Board:
@@ -139,6 +183,10 @@ class Farkle final : public Game {
     }
     return TapResult::Nothing;
   }
+
+  // In HOW TO PLAY, Up and Down turn the two pages, as in Queens.
+  TapResult onUpPressed() override { return mode_ == Mode::Rules ? turnRulesPage(0) : TapResult::Nothing; }
+  TapResult onDownPressed() override { return mode_ == Mode::Rules ? turnRulesPage(1) : TapResult::Nothing; }
 
   void draw(uint8_t* frame) override {
     switch (mode_) {
@@ -171,6 +219,13 @@ class Farkle final : public Game {
 
   TapResult show(Mode mode) {
     mode_ = mode;
+    rulesPage_ = 0;
+    return TapResult::Redraw;
+  }
+
+  TapResult turnRulesPage(int page) {
+    if (page == rulesPage_) return TapResult::Nothing;
+    rulesPage_ = page;
     return TapResult::Redraw;
   }
 
@@ -272,16 +327,32 @@ class Farkle final : public Game {
     ui::drawPill(frame, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, "NEW GAME", true);
   }
 
+  // Two pages: the rules in big type, then every way to score as dice and points.
   void drawRules(uint8_t* frame) const {
-    ui::drawBand(frame, "HOW TO PLAY", nullptr, true);
-    // Size20 if every paragraph fits above DONE, else Size14.
-    constexpr int PARAGRAPH_GAP = 16;
-    const int room = BUTTON_TOP - GAP - ui::CONTENT_TOP;
-    int needed = 0;
-    for (const char* paragraph : RULES_TEXT) needed += wrappedHeight(Font::Size20, INNER_WIDTH, paragraph) + PARAGRAPH_GAP;
-    const Font font = needed - PARAGRAPH_GAP <= room ? Font::Size20 : Font::Size14;
+    if (rulesPage_ == 0) {
+      ui::drawBand(frame, "HOW TO PLAY", "1/2", true, Font::Size20);
+      int top = ui::CONTENT_TOP + 8;
+      for (const char* line : RULE_LINES) top += drawWrapped(frame, Font::Size20, MARGIN, top, INNER_WIDTH, line) + 26;
+      ui::drawPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "SCORING", true);
+      return;
+    }
+    ui::drawBand(frame, "SCORING", "2/2", true, Font::Size20);
+    constexpr int labelLeft = MARGIN + fk::kDice * (RULE_DIE + RULE_DIE_GAP) + 4;
+    constexpr int labelWidth = MARGIN + INNER_WIDTH - labelLeft;
+    // One cut for every label: the widest decides it.
+    Font font = Font::Size20;
+    for (const ScoreRow& row : SCORE_ROWS) {
+      if (textWidth(Font::Size20, row.label) > labelWidth) font = Font::Size14;
+    }
     int top = ui::CONTENT_TOP;
-    for (const char* paragraph : RULES_TEXT) top += drawWrapped(frame, font, MARGIN, top, INNER_WIDTH, paragraph) + PARAGRAPH_GAP;
+    for (const ScoreRow& row : SCORE_ROWS) {
+      int left = MARGIN;
+      for (int k = 0; k < row.n; k++, left += RULE_DIE + RULE_DIE_GAP) {
+        drawSmallDie(frame, left, top + (SCORE_ROW_HEIGHT - RULE_DIE) / 2, RULE_DIE, row.faces[k]);
+      }
+      ui::drawTextLeft(frame, font, labelLeft, top, SCORE_ROW_HEIGHT, row.label);
+      top += SCORE_ROW_HEIGHT;
+    }
     ui::drawPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "DONE", true);
   }
 
@@ -456,8 +527,7 @@ class Farkle final : public Game {
     ui::drawTextLeft(frame, Font::Size14, MARGIN, TRAY_TOP, SMALL, "KEPT");
     int left = MARGIN + 60;
     for (int k = 0; k < state_.keptCount; k++, left += SMALL + SMALL_GAP) {
-      drawRoundRectOutline(frame, left, TRAY_TOP, SMALL, SMALL, 6, 2);
-      drawPips(frame, left, TRAY_TOP, SMALL, state_.kept[k]);
+      drawSmallDie(frame, left, TRAY_TOP, SMALL, state_.kept[k]);
     }
   }
 
@@ -591,6 +661,7 @@ class Farkle final : public Game {
   fk::State state_{};
   fk::Record record_;
   uint64_t rolls_ = 0;
+  int rulesPage_ = 0;  // HOW TO PLAY's page, 0 or 1
   bool lastBanked_ = false;  // the turn that just ended was banked, not lost to a Farkle
   Mode mode_ = Mode::Menu;
   bool playing_ = false;

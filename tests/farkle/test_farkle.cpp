@@ -40,22 +40,31 @@ static void testScoring() {
   CHECK(score({5}) == 50);
   CHECK(score({1, 5}) == 150);
   CHECK(score({1, 1}) == 200);
+  // Three of a kind: 100 x the face, and three 1s 300.
+  CHECK(score({1, 1, 1}) == 300);
   CHECK(score({2, 2, 2}) == 200);
-  CHECK(score({6, 6, 6}) == 600);
-  CHECK(score({1, 1, 1}) == 1000);
   CHECK(score({5, 5, 5}) == 500);
-  CHECK(score({4, 4, 4, 4}) == 800);
-  CHECK(score({4, 4, 4, 4, 4}) == 1600);
-  CHECK(score({4, 4, 4, 4, 4, 4}) == 3200);
-  CHECK(score({1, 1, 1, 1}) == 2000);
-  CHECK(score({1, 1, 1, 1, 1, 1}) == 8000);
-  CHECK(score({1, 1, 1, 5}) == 1050);
-  CHECK(score({2, 2, 2, 3, 3, 3}) == 500);
+  CHECK(score({6, 6, 6}) == 600);
+  // Four, five and six of a kind are flat, whatever the face.
+  CHECK(score({4, 4, 4, 4}) == 1000);
+  CHECK(score({1, 1, 1, 1}) == 1000);
+  CHECK(score({4, 4, 4, 4, 4}) == 2000);
+  CHECK(score({4, 4, 4, 4, 4, 4}) == 3000);
+  CHECK(score({1, 1, 1, 1, 1, 1}) == 3000);
+  CHECK(score({1, 1, 1, 5}) == 350);
+  CHECK(score({2, 2, 2, 2, 1}) == 1100);
+  CHECK(score({3, 3, 3, 3, 3, 5}) == 2050);
+  // Six-dice hands.
   CHECK(score({1, 2, 3, 4, 5, 6}) == 1500);
   CHECK(score({6, 4, 2, 1, 3, 5}) == 1500);
-  CHECK(score({2, 2, 3, 3, 4, 4}) == 750);
-  CHECK(score({1, 1, 5, 5, 6, 6}) == 750);  // three pairs beats 300 in singles, and uses the 6s
-  CHECK(score({1, 1, 1, 1, 5, 5}) == 2100);  // four 1s and two 5s, not three pairs
+  CHECK(score({2, 2, 3, 3, 4, 4}) == 1500);  // three pairs
+  CHECK(score({1, 1, 5, 5, 6, 6}) == 1500);
+  CHECK(score({3, 3, 3, 3, 6, 6}) == 1500);  // four of a kind and a pair
+  CHECK(score({1, 1, 1, 1, 5, 5}) == 1500);  // better than 1,000 and two 5s
+  CHECK(score({2, 2, 2, 3, 3, 3}) == 2500);  // two triplets
+  CHECK(score({1, 1, 1, 5, 5, 5}) == 2500);  // better than 300 and 500
+  CHECK(score({6, 6, 6, 6, 1, 1}) == 1500);  // better than 1,000 and two 1s
+  CHECK(score({6, 6, 6, 6, 1, 5}) == 1150);  // four alike and two singles, not a pair
   // A die that doesn't score spoils the set.
   CHECK(score({1, 2}) == 0);
   CHECK(score({2, 2}) == 0);
@@ -80,6 +89,11 @@ static void testScoring() {
   CHECK(!fk::canScore(roll, 6, 2) && !fk::canScore(roll, 6, 5));
   const uint8_t pairs[6] = {2, 2, 3, 3, 4, 4};
   for (int i = 0; i < 6; i++) CHECK(fk::canScore(pairs, 6, i));
+  // The pair in four of a kind and a pair can be chosen, though 6s alone don't score.
+  const uint8_t fourPair[6] = {3, 3, 6, 3, 3, 6};
+  CHECK(fk::canScore(fourPair, 6, 2) && fk::canScore(fourPair, 6, 5));
+  const uint8_t triplets[6] = {2, 4, 2, 4, 2, 4};
+  for (int i = 0; i < 6; i++) CHECK(fk::canScore(triplets, 6, i));
 }
 
 // A game in the Choose phase with these dice on the table for this player.
@@ -145,9 +159,9 @@ static void testTurn() {
   CHECK(fk::startTurn(c, 7) != fk::Change::None && c.turn == 1 && c.keptCount == 0 && c.turnPoints == 0);
 
   // The entry rule: 500 in one turn.
-  fk::State entry = choosing({1, 1, 1, 2, 3, 4});
-  select(entry, {0, 1, 2});
-  CHECK(fk::canBank(entry));  // 1,000
+  fk::State entry = choosing({5, 5, 5, 1, 3, 4});
+  select(entry, {0, 1, 2, 3});
+  CHECK(fk::canBank(entry));  // 600
   fk::State low = choosing({5, 5, 5, 2, 3, 4});
   select(low, {0, 1, 2});
   CHECK(fk::canBank(low));  // exactly 500
