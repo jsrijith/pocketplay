@@ -15,7 +15,8 @@ struct BoardModel {
   const knucklebones::Grid* yours = nullptr;
   const knucklebones::Grid* theirs = nullptr;
   uint8_t die = knucklebones::kEmpty;  // the die waiting to be placed, or kEmpty
-  bool yourTurn = true;
+  bool yourTurn = true;         // brackets the columns with room
+  const char* status = "";      // the capsule at the bottom: whose roll it is, or who won
 };
 
 void drawBoard(uint8_t* frame, const BoardModel& model);
@@ -34,9 +35,10 @@ struct MenuModel {
   int wins = 0;
   int losses = 0;
   int draws = 0;
+  const char* notice = nullptr;  // above the rows, or nullptr
 };
 
-enum class MenuTap : uint8_t { Nothing, Play, Resume, NewGame, HowTo };
+enum class MenuTap : uint8_t { Nothing, Play, Resume, NewGame, Nearby, HowTo };
 
 void drawMenu(uint8_t* frame, const MenuModel& model);
 MenuTap menuTapAt(const MenuModel& model, int x, int y);

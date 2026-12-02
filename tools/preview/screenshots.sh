@@ -37,7 +37,7 @@ SHOTS=(
   "kakuro kakuroGame tap:182,758 tap:182,758 tap:182,758 tap:276,336"
   "hashi hashiGame tap:112,272 tap:240,272 tap:432,272 tap:432,272 tap:192,320 tap:192,320 tap:112,400 tap:112,400 tap:320,320 tap:320,320 tap:432,400"
   "hearts heartsGame tap:200,438 tap:38,400 tap:94,400 tap:150,400 tap:734,28 update update update"
-  "knucklebones knucklebonesGame tap:240,686 tap:164,570 update tap:240,570 update tap:164,570 update"
+  "knucklebones knucklebonesGame tap:240,620 tap:164,570 update tap:240,570 update tap:164,570 update"
   "lastpiece lastPieceGame tap:81,248"
   "lightsout lightsOutGame tap:158,354 tap:326,522"
   "minesudoku mineSudokuGame tap:240,758 press:98,192 hold:98,192 release press:145,192 hold:145,192 release press:427,192 hold:427,192 release press:239,239 hold:239,239 release press:333,239 hold:333,239 release press:380,239 hold:380,239 release press:51,286 hold:51,286 release press:192,286 hold:192,286 release press:286,286 hold:286,286 release press:239,333 hold:239,333 release press:286,333 hold:286,333 release press:380,333 hold:380,333 release press:98,380 hold:98,380 release press:333,380 hold:333,380 release press:427,380 hold:427,380 release tap:51,192 tap:192,192 tap:239,192 tap:286,192 tap:380,192 tap:98,239 tap:192,239 tap:286,239"

@@ -4,6 +4,10 @@ What's new in each release, written for players. Each release's notes on GitHub 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
+## Unreleased
+
+- **Knucklebones: `PLAY NEARBY`**, a match against a second Sticky. A coin toss picks who goes first, and whoever didn't place the last die opens the next match. The final board stays up for a moment, saying who won, so both players see the last die land. Nearby matches count in your record, and your own match against the computer is waiting when you leave.
+
 ## 0.12.0
 
 - **Farkle:** a new dice game for two players passing one Sticky between turns. Roll six dice, tap the ones that score to set them aside, then roll the rest for more or bank the turn, before a roll with nothing in it, a Farkle, takes the turn's points. Ones and fives, three of a kind, four, five and six of a kind, a straight, three pairs, four of a kind with a pair, and two triplets score, as in the boxed game; set aside all six and you roll all six again. `HOW TO PLAY` shows the scoring as dice. Your first bank must be 500 or more, and the first to 10,000 gives the other player one last turn. The game is saved after every roll, and the menu keeps games played, each player's wins and the best turn.
