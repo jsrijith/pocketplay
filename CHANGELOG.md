@@ -4,7 +4,7 @@ What's new in each release, written for players. Each release's notes on GitHub 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
-## Unreleased
+## 0.14.0
 
 - **PocketBGG: log plays.** `LOG PLAY` on a game's details records a play: the date, who played from the people you play with most, anyone else by name, and who won, any number or nobody. Plays wait on the SD card, so you can log them at the table with no Wi-Fi. `UPLOAD` sends them to BGG once you've logged in with your BGG password, which is typed once and never kept: only BGG's 30-day login is saved, scrambled. All optional: syncing with your token works as before.
 
