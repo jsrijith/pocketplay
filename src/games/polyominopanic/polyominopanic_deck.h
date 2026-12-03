@@ -9,8 +9,6 @@
 namespace polyominopanic {
 
 constexpr int kPerRound = 2;
-constexpr int kRounds = kGameCount / kPerRound;  // 20
-static_assert(kGameCount % kPerRound == 0, "every round flips a whole pair");
 
 struct Deck {
   uint32_t seed = 1;  // never 0: xorshift never leaves 0
@@ -19,10 +17,15 @@ struct Deck {
 
 enum class Phase : uint8_t { Starter, Play };
 
+// game.drawn counts every card turned over, second chances included, so the round's pair starts
+// at pairAt rather than two before the end.
 struct State {
   Phase phase = Phase::Starter;
   Deck starter;
   Deck game;
+  uint8_t pairAt = 0;   // the round's first card in the game deck's order
+  uint8_t round = 0;    // 1 for the first pair, 0 before play
+  bool chance = false;  // a second-chance card is on show
 };
 
 // What an action changed, so the screen knows how much to refresh.
@@ -57,9 +60,11 @@ inline int cardAt(const Deck& deck, int count, int n) {
 }
 
 inline bool starterEmpty(const State& s) { return s.starter.drawn >= kStarterCount; }
-inline bool over(const State& s) { return s.phase == Phase::Play && s.game.drawn >= kGameCount; }
-inline int roundNumber(const State& s) { return s.game.drawn / kPerRound; }
 inline int cardsLeft(const State& s) { return kGameCount - s.game.drawn; }
+// A round needs a whole pair, so the game ends once fewer than two cards are left, after any
+// second-chance card on show is put away.
+inline bool over(const State& s) { return s.phase == Phase::Play && !s.chance && cardsLeft(s) < kPerRound; }
+inline int roundNumber(const State& s) { return s.round; }
 
 // The starter card on show, or -1 before the first deal.
 inline int starterCard(const State& s) {
@@ -70,7 +75,13 @@ inline int starterCard(const State& s) {
 // The round's two cards, 0 or 1, or -1 before play.
 inline int gameCard(const State& s, int which) {
   if (s.phase != Phase::Play || s.game.drawn < kPerRound) return -1;
-  return cardAt(s.game, kGameCount, s.game.drawn - kPerRound + which);
+  return cardAt(s.game, kGameCount, s.pairAt + which);
+}
+
+// The second-chance card on show, or -1.
+inline int chanceCard(const State& s) {
+  if (s.phase != Phase::Play || !s.chance) return -1;
+  return cardAt(s.game, kGameCount, s.game.drawn - 1);
 }
 
 // Turns over the next starter card. Nothing once all are out.
@@ -92,13 +103,34 @@ inline Change startPlay(State& s) {
   if (s.phase != Phase::Starter) return Change::None;
   s.phase = Phase::Play;
   s.game.drawn = kPerRound;
+  s.pairAt = 0;
+  s.round = 1;
+  s.chance = false;
   return Change::Full;
 }
 
 // Discards the pair and flips the next. The last pair ends the game, with a full refresh.
 inline Change nextRound(State& s) {
-  if (s.phase != Phase::Play || over(s)) return Change::None;
+  if (s.phase != Phase::Play || s.chance || over(s)) return Change::None;
+  s.pairAt = s.game.drawn;
   s.game.drawn += kPerRound;
+  s.round++;
+  return over(s) ? Change::Full : Change::Redraw;
+}
+
+// Turns over one more card for a player who can't place either of the pair. The pair stays.
+inline Change secondChance(State& s) {
+  if (s.phase != Phase::Play || s.chance || over(s)) return Change::None;
+  s.game.drawn++;
+  s.chance = true;
+  return Change::Redraw;
+}
+
+// Discards the second-chance card, back to the pair. If it took the last spare card, the game
+// ends, with a full refresh.
+inline Change done(State& s) {
+  if (s.phase != Phase::Play || !s.chance) return Change::None;
+  s.chance = false;
   return over(s) ? Change::Full : Change::Redraw;
 }
 
@@ -107,6 +139,9 @@ inline Change newGame(State& s, uint32_t starterSeed, uint32_t gameSeed) {
   s.phase = Phase::Starter;
   s.starter = shuffled(starterSeed);
   s.game = shuffled(gameSeed);
+  s.pairAt = 0;
+  s.round = 0;
+  s.chance = false;
   return Change::Full;
 }
 

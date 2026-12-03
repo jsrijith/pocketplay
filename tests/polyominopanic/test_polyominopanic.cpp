@@ -136,8 +136,10 @@ void testPlay() {
   check(startPlay(s) == Change::Full && s.phase == Phase::Play, "start goes to play");
   check(startPlay(s) == Change::None && deal(s) == Change::None, "start and deal do nothing in play");
   check(roundNumber(s) == 1 && cardsLeft(s) == 38, "round 1 has two cards out");
+  check(chanceCard(s) == -1 && done(s) == Change::None, "no second chance on show to put away");
   bool seen[kGameCount] = {};
-  for (int r = 1; r <= kRounds; r++) {
+  const int rounds = kGameCount / kPerRound;
+  for (int r = 1; r <= rounds; r++) {
     check(roundNumber(s) == r, "rounds count up");
     for (int which = 0; which < kPerRound; which++) {
       const int card = gameCard(s, which);
@@ -145,13 +147,93 @@ void testPlay() {
       if (card >= 0 && card < kGameCount) seen[card] = true;
     }
     const Change c = nextRound(s);
-    check(c == (r == kRounds ? Change::None : r == kRounds - 1 ? Change::Full : Change::Redraw),
+    check(c == (r == rounds ? Change::None : r == rounds - 1 ? Change::Full : Change::Redraw),
           "a round redraws, and the last one refreshes fully");
   }
-  check(over(s) && cardsLeft(s) == 0 && roundNumber(s) == kRounds, "the game ends with the deck");
+  check(over(s) && cardsLeft(s) == 0 && roundNumber(s) == rounds, "the game ends with the deck");
+  check(secondChance(s) == Change::None, "no second chance once the game is over");
   check(gameCard(s, 0) >= 0, "the last pair stays on show");
-  check(newGame(s, 3, 4) == Change::Full && s.phase == Phase::Starter && s.game.drawn == 0 && !over(s),
+  check(newGame(s, 3, 4) == Change::Full && s.phase == Phase::Starter && s.game.drawn == 0 && !over(s) &&
+            s.round == 0 && s.pairAt == 0 && !s.chance,
         "a new game goes back to the starter deck");
+}
+
+void testSecondChance() {
+  State s;
+  newGame(s, 7, 8);
+  check(secondChance(s) == Change::None, "no second chance before play");
+  startPlay(s);
+  const int a = gameCard(s, 0), b = gameCard(s, 1);
+  check(secondChance(s) == Change::Redraw && s.chance, "SC shows a card");
+  const int first = chanceCard(s);
+  check(first >= 0 && first != a && first != b, "the SC card is a new one");
+  check(gameCard(s, 0) == a && gameCard(s, 1) == b, "the pair stays during a second chance");
+  check(cardsLeft(s) == 37 && roundNumber(s) == 1, "an SC takes a card but not a round");
+  check(secondChance(s) == Change::None && nextRound(s) == Change::None, "SC and NEXT wait for DONE");
+  check(done(s) == Change::Redraw && !s.chance && chanceCard(s) == -1, "DONE puts it away");
+  check(done(s) == Change::None, "DONE twice does nothing");
+  check(secondChance(s) == Change::Redraw, "another player takes a second chance");
+  const int second = chanceCard(s);
+  check(second >= 0 && second != first && second != a && second != b, "each SC is a different card");
+  done(s);
+  check(gameCard(s, 0) == a && gameCard(s, 1) == b && roundNumber(s) == 1, "back to the same pair");
+  check(nextRound(s) == Change::Redraw && roundNumber(s) == 2, "the next round after second chances");
+  const int c = gameCard(s, 0), d = gameCard(s, 1);
+  check(c != a && c != b && c != first && c != second && d != first && d != second,
+        "a card used as a second chance doesn't come again");
+
+  // Whole games with second chances: every card shows exactly once, and the game ends when a
+  // pair can't be flipped.
+  for (uint32_t seed = 1; seed < 400; seed++) {
+    newGame(s, seed, seed * 7919u);
+    startPlay(s);
+    int shown[kGameCount] = {};
+    uint32_t r = seed;
+    int guard = 0;
+    shown[gameCard(s, 0)]++;
+    shown[gameCard(s, 1)]++;
+    while (!over(s) && guard++ < 100) {
+      r = r * 1103515245u + 12345u;
+      int chances = (r >> 16) % 3;
+      while (chances-- > 0 && secondChance(s) == Change::Redraw) {
+        shown[chanceCard(s)]++;
+        const Change end = done(s);
+        check(end == (over(s) ? Change::Full : Change::Redraw), "DONE refreshes fully when it ends the game");
+      }
+      if (!over(s)) {
+        const Change next = nextRound(s);
+        check(next == (over(s) ? Change::Full : Change::Redraw), "NEXT refreshes fully when it ends the game");
+        shown[gameCard(s, 0)]++;
+        shown[gameCard(s, 1)]++;
+      }
+    }
+    bool once = true;
+    int total = 0;
+    for (int n : shown) {
+      once = once && n <= 1;
+      total += n;
+    }
+    check(once, "no card shows twice in a game");
+    check(over(s) && cardsLeft(s) < kPerRound && total == kGameCount - cardsLeft(s),
+          "the game ends with fewer than two cards left, every other card shown");
+    check(secondChance(s) == Change::None, "no SC after the game ends");
+  }
+}
+
+// A version 1 save: the phase and both decks, the pair always the last two cards.
+void testOldSave() {
+  const uint8_t v1[SAVE_SIZE_V1] = {1, 5, 0, 0, 0, 3, 9, 0, 0, 0, 6};
+  State back;
+  check(unpack(1, v1, sizeof(v1), back), "a version 1 save still loads");
+  check(back.phase == Phase::Play && back.game.drawn == 6 && back.pairAt == 4 && back.round == 3 && !back.chance,
+        "a version 1 save's pair is the last two cards");
+  const uint8_t starter[SAVE_SIZE_V1] = {0, 5, 0, 0, 0, 3, 9, 0, 0, 0, 0};
+  check(unpack(1, starter, sizeof(starter), back) && back.phase == Phase::Starter && back.round == 0,
+        "a version 1 starter save loads");
+  const uint8_t odd[SAVE_SIZE_V1] = {1, 5, 0, 0, 0, 3, 9, 0, 0, 0, 5};
+  check(!unpack(1, odd, sizeof(odd), back), "a version 1 odd count is refused");
+  check(!unpack(1, v1, SAVE_SIZE, back) && !unpack(SAVE_VERSION, v1, sizeof(v1), back),
+        "a size that doesn't match its version is refused");
 }
 
 void testSave() {
@@ -165,11 +247,14 @@ void testSave() {
     State back;
     check(unpack(SAVE_VERSION, data, SAVE_SIZE, back), "a save comes back");
     check(back.phase == s.phase && back.starter.seed == s.starter.seed && back.starter.drawn == s.starter.drawn &&
-              back.game.seed == s.game.seed && back.game.drawn == s.game.drawn,
+              back.game.seed == s.game.seed && back.game.drawn == s.game.drawn && back.pairAt == s.pairAt &&
+              back.round == s.round && back.chance == s.chance,
           "the round trip keeps everything");
     startPlay(s);
     nextRound(s);
+    secondChance(s);
   }
+  // Now round 2, its pair at 2, a second-chance card at 4 on show.
 
   pack(s, data);
   State back;
@@ -180,8 +265,21 @@ void testSave() {
   bad[0] = 2;
   check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, back), "an unknown phase is refused");
   std::memcpy(bad, data, SAVE_SIZE);
-  bad[10] = 5;
-  check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, back), "an odd count is refused");
+  bad[10] = 4;
+  check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, back), "a second chance with no card after the pair is refused");
+  bad[13] = 0;
+  check(unpack(SAVE_VERSION, bad, SAVE_SIZE, back), "the pair alone, no second chance, loads");
+  bad[13] = 2;
+  check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, back), "an unknown second-chance flag is refused");
+  std::memcpy(bad, data, SAVE_SIZE);
+  bad[11] = 4;
+  check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, back), "a pair past the cards turned over is refused");
+  std::memcpy(bad, data, SAVE_SIZE);
+  bad[12] = 0;
+  check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, back), "round 0 in play is refused");
+  bad[12] = 3;
+  check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, back), "more rounds than pairs is refused");
+  std::memcpy(bad, data, SAVE_SIZE);
   bad[10] = 42;
   check(!unpack(SAVE_VERSION, bad, SAVE_SIZE, back), "too many game cards is refused");
   bad[10] = 0;
@@ -204,7 +302,9 @@ int main() {
   testOrders();
   testStarter();
   testPlay();
+  testSecondChance();
   testSave();
+  testOldSave();
   if (failures) {
     std::printf("polyominopanic: %d failed\n", failures);
     return 1;

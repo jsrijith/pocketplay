@@ -45,15 +45,22 @@ constexpr int LEFT_TOP = BUTTON_TOP - GAP - LEFT_HEIGHT;
 constexpr int PAIR_HEIGHT = (LEFT_TOP - 8 - CARD_TOP - GAP) / 2;
 constexpr int PAIR_CELL = 52;
 
+// A second-chance card, one shape filling the space the pair had.
+constexpr int CHANCE_HEIGHT = BUTTON_TOP - GAP - CARD_TOP;
+constexpr int CHANCE_CELL = 80;
+
 static_assert(STARTER_CELL * pp::kMaxWidth + 2 * GAP <= STARTER_WIDTH, "a starter shape is wider than its card");
+static_assert(CHANCE_CELL * pp::kMaxWidth + 2 * GAP <= INNER_WIDTH, "a second-chance shape is wider than its card");
+static_assert(CHANCE_CELL * pp::kMaxHeight + 2 * GAP <= CHANCE_HEIGHT, "a second-chance shape is taller than its card");
 static_assert(STARTER_CELL * pp::kMaxHeight + 2 * GAP <= STARTER_HEIGHT, "a starter shape is taller than its card");
 static_assert(PAIR_CELL * pp::kMaxWidth + 2 * GAP <= INNER_WIDTH, "a shape is wider than its card");
 static_assert(PAIR_CELL * pp::kMaxHeight + 2 * GAP <= PAIR_HEIGHT, "a shape is taller than its card");
 
 int pairTop(int which) { return CARD_TOP + which * (PAIR_HEIGHT + GAP); }
 
-// The buttons. Starter: SHUFFLE, DEAL (wider), START. Play: NEW GAME, NEXT ROUND (wider), as
-// Bingo Caller's NEW GAME and CALL. draw() and onTap() both ask.
+// The buttons. Starter: SHUFFLE, DEAL (wider), START. Play: NEW GAME, SC, NEXT ROUND (wider), as
+// Bingo Caller's NEW GAME and CALL. A second-chance card has DONE across the row. draw() and
+// onTap() both ask.
 struct Box {
   int left;
   int width;
@@ -70,8 +77,11 @@ Box starterBox(int b) {
 }
 
 constexpr int NEW_WIDTH = (INNER_WIDTH - GAP) / 3;
+constexpr int SC_WIDTH = 80;
 constexpr Box NEW_BOX = {MARGIN, NEW_WIDTH};
-constexpr Box NEXT_BOX = {MARGIN + NEW_WIDTH + GAP, INNER_WIDTH - NEW_WIDTH - GAP};
+constexpr Box SC_BOX = {MARGIN + NEW_WIDTH + GAP, SC_WIDTH};
+constexpr Box NEXT_BOX = {SC_BOX.left + SC_WIDTH + GAP, MARGIN + INNER_WIDTH - (SC_BOX.left + SC_WIDTH + GAP)};
+constexpr Box DONE_BOX = {MARGIN, INNER_WIDTH};
 
 bool onBox(int x, int y, Box box) { return ui::isInBox(x, y, box.left, BUTTON_TOP, box.width, ui::PILL_HEIGHT); }
 
@@ -128,7 +138,15 @@ class PolyominoPanic final : public Game {
       if (onBox(x, y, starterBox(START))) return apply(pp::startPlay(state_));
       return TapResult::Nothing;
     }
+    // A second-chance card on show waits for DONE.
+    if (state_.chance) return onBox(x, y, DONE_BOX) ? apply(pp::done(state_)) : TapResult::Nothing;
     if (onBox(x, y, NEXT_BOX)) return nextRound();
+    if (onBox(x, y, SC_BOX)) {
+      const pp::Change change = pp::secondChance(state_);
+      if (change == pp::Change::None) return disarm();
+      newArmed_ = false;
+      return apply(change);
+    }
     if (onBox(x, y, NEW_BOX)) {
       // The game in play would be lost, so the first tap only asks.
       if (!newArmed_) {
@@ -141,9 +159,11 @@ class PolyominoPanic final : public Game {
     return disarm();
   }
 
-  // Down deals or plays the next round, for playing without looking.
+  // Down deals, plays the next round or puts a second-chance card away, for playing without
+  // looking.
   TapResult onDownPressed() override {
     if (state_.phase == pp::Phase::Starter) return apply(pp::deal(state_));
+    if (state_.chance) return apply(pp::done(state_));
     return nextRound();
   }
 
@@ -152,6 +172,8 @@ class PolyominoPanic final : public Game {
     drawStatus(frame);
     if (state_.phase == pp::Phase::Starter) {
       drawStarter(frame);
+    } else if (state_.chance) {
+      drawChance(frame);
     } else {
       drawPlay(frame);
     }
@@ -198,7 +220,7 @@ class PolyominoPanic final : public Game {
       std::snprintf(text, sizeof(text), "GAME OVER");
       solid = true;
     } else {
-      std::snprintf(text, sizeof(text), "ROUND %d OF %d", pp::roundNumber(state_), pp::kRounds);
+      std::snprintf(text, sizeof(text), "ROUND %d", pp::roundNumber(state_));
     }
     if (solid) {
       fillRect(frame, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, true);
@@ -245,10 +267,18 @@ class PolyominoPanic final : public Game {
 
     ui::drawPill(frame, NEW_BOX.left, BUTTON_TOP, NEW_BOX.width, newArmed_ ? "SURE?" : "NEW GAME", false);
     if (pp::over(state_)) {
+      ui::drawDimmedPill(frame, SC_BOX.left, BUTTON_TOP, SC_BOX.width, "SC");
       ui::drawDimmedPill(frame, NEXT_BOX.left, BUTTON_TOP, NEXT_BOX.width, "NEXT ROUND");
     } else {
+      ui::drawPill(frame, SC_BOX.left, BUTTON_TOP, SC_BOX.width, "SC", false);
       ui::drawPill(frame, NEXT_BOX.left, BUTTON_TOP, NEXT_BOX.width, "NEXT ROUND", true);
     }
+  }
+
+  // The second-chance card alone, big, for the player who drew it.
+  void drawChance(uint8_t* frame) const {
+    drawCard(frame, MARGIN, CARD_TOP, INNER_WIDTH, CHANCE_HEIGHT, CHANCE_CELL, pp::chanceCard(state_), false);
+    ui::drawPill(frame, DONE_BOX.left, BUTTON_TOP, DONE_BOX.width, "DONE", true);
   }
 
   // ---- Saves ----
