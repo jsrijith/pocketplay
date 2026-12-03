@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 
+#include <esp_mac.h>
 #include <esp_random.h>
 
 #include <algorithm>
@@ -44,7 +45,8 @@ namespace {
 // pages. The details: the same caption with which game this is, the game's cover, the name
 // large, the year, plays and status, players and time, and the date last played; Up and Down
 // step through the games. LOG PLAY on the details opens a screen to log a play of that game:
-// the date, then the regulars and anyone added, each with a PLAYED and a WON box.
+// the date, then the regulars and anyone added, each with a PLAYED and a WON box. UPLOAD beside
+// it opens the screen for the BGG login, and later for sending the plays.
 constexpr int MARGIN = 16;
 constexpr int GAP = 12;
 constexpr int INNER_WIDTH = SCREEN_WIDTH - 2 * MARGIN;
@@ -132,6 +134,10 @@ constexpr int PLAYED_COLUMN = 88;        // the PLAYED box's column, left of WON
 constexpr int HALF_WIDTH = (INNER_WIDTH - GAP) / 2;
 constexpr size_t MAX_CANDIDATES = 2 * bgg::kMaxPlayers;  // the regulars and anyone added
 
+// BGG's login answer sets about eight cookies, some twice to delete old copies: a few hundred
+// bytes each at most.
+constexpr size_t SET_COOKIE_BYTES = 4096;
+
 struct LogLayout {
   int nameTop;
   int dateTop;
@@ -176,6 +182,8 @@ class PocketBgg final : public App {
     if (view_ == View::Filters) return tapFilters(x, y);
     if (view_ == View::LogPlay) return tapLog(x, y);
     if (view_ == View::PlayerName) return tapName(x, y);
+    if (view_ == View::Upload) return tapUpload(x, y);
+    if (view_ == View::Password) return tapPassword(x, y);
     if (ui::isOnBack(x, y)) {
       if (view_ == View::Details) {
         // Back to the page holding the game shown last, which Up and Down may have moved on
@@ -189,6 +197,8 @@ class PocketBgg final : public App {
         }
         return TapResult::RedrawFull;
       }
+      // A login takes seconds, and is left to finish.
+      if (login_ == Login::Sending) return TapResult::Nothing;
       // A download has to stop before the radio can go off, so the first BACK asks it to, and
       // the app stays until it has.
       if (sync_ == Sync::Downloading || sync_ == Sync::Stopping) {
@@ -201,7 +211,8 @@ class PocketBgg final : public App {
       return TapResult::Leave;
     }
     if (view_ == View::Details) {
-      if (ui::isInBox(x, y, MARGIN, BUTTON_TOP, INNER_WIDTH, ui::PILL_HEIGHT)) return openLog(games_[visible_[selected_]]);
+      if (ui::isInBox(x, y, MARGIN, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) return openLog(games_[visible_[selected_]]);
+      if (ui::isInBox(x, y, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) return openUpload();
       return TapResult::Nothing;
     }
 
@@ -231,7 +242,7 @@ class PocketBgg final : public App {
 
   void draw(uint8_t* frame) override {
     // The keyboard is a whole screen, with its own BACK.
-    if (view_ == View::PlayerName) {
+    if (view_ == View::PlayerName || view_ == View::Password) {
       keyboard::draw(frame);
       return;
     }
@@ -249,7 +260,11 @@ class PocketBgg final : public App {
       case View::LogPlay:
         drawLog(frame);
         break;
+      case View::Upload:
+        drawUpload(frame);
+        break;
       case View::PlayerName:
+      case View::Password:
         break;
     }
   }
@@ -258,6 +273,7 @@ class PocketBgg final : public App {
   // collection once it has come. Called every loop while the app is on screen; true asks for a
   // redraw.
   bool update() override {
+    if (login_ == Login::Sending) return checkLogin();
     if (sync_ == Sync::Waiting) {
       if (millis() - waitStartMs_ < RETRY_WAIT_MS) return false;
       startAttempt();
@@ -304,10 +320,20 @@ class PocketBgg final : public App {
   }
 
   // While it works, the idle timer waits: a sleep would cut the radio mid-download.
-  bool busy() const override { return sync_ == Sync::Waiting || sync_ == Sync::Downloading || sync_ == Sync::Stopping; }
+  bool busy() const override {
+    return sync_ == Sync::Waiting || sync_ == Sync::Downloading || sync_ == Sync::Stopping || login_ == Login::Sending;
+  }
 
   // Back from the Wi-Fi screen, which closes by itself once it joins.
   void onWifiClosed() override {
+    if (login_ == Login::Joining) {
+      if (network::state() == network::State::Connected) {
+        sendLogin();
+      } else {
+        endLogin(Login::NoWifi);
+      }
+      return;
+    }
     if (sync_ != Sync::Joining) return;
     if (network::state() == network::State::Connected) {
       startWork();
@@ -330,7 +356,7 @@ class PocketBgg final : public App {
   int firstRow() const { return pages_[page_]; }
   int endRow() const { return page_ + 1 < pageCount() ? pages_[page_ + 1] : static_cast<int>(visible_.size()); }
 
-  enum class View { List, Details, Filters, LogPlay, PlayerName };
+  enum class View { List, Details, Filters, LogPlay, PlayerName, Upload, Password };
   enum class Phase { Collection, Plays, Covers };
 
   // A new collection, shown through the filter.
@@ -351,7 +377,7 @@ class PocketBgg final : public App {
     selected_ = -1;
     // A sync can bring a new list while a play is being logged. That screen holds its own copy of
     // the game, so it stays, and leaving it goes to the list.
-    if (view_ != View::LogPlay && view_ != View::PlayerName) view_ = View::List;
+    if (view_ == View::Details || view_ == View::Filters) view_ = View::List;
   }
 
   // --- Logging a play ---
@@ -664,6 +690,266 @@ class PocketBgg final : public App {
     if (on) fillRect(frame, left + 7, top + 7, BOX - 14, BOX - 14, true);
   }
 
+  // --- The upload screen and the BGG login ---
+
+  // The login is a POST of the password to BGG, which answers with two cookies that last 30 days.
+  // Only those are kept, scrambled on the card; the password is wiped once it's in the request.
+  enum class Login {
+    None,     // nothing tried since the app opened
+    Joining,  // on the Wi-Fi screen, with the request ready
+    Sending,
+    LoggedIn,
+    LoggedOut,
+    Refused,    // BGG answered, but with no login
+    NoCookies,  // a 2xx without the two cookies
+    SaveFailed,
+    Failed,
+    NoWifi,
+    NoClock,
+    ConfigProblem,
+  };
+
+  bool syncRunning() const {
+    return sync_ == Sync::Joining || sync_ == Sync::Waiting || sync_ == Sync::Downloading || sync_ == Sync::Stopping;
+  }
+  bool loginRunning() const { return login_ == Login::Joining || login_ == Login::Sending; }
+
+  // The chip's MAC address, as the Wi-Fi passwords are scrambled with.
+  static void scrambleKey(uint8_t key[bgg::kScrambleKeyBytes]) { esp_efuse_mac_get_default(key); }
+
+  // UPLOAD on a game's details. Reads the login from the card each time, keeping only whose it is.
+  TapResult openUpload() {
+    loadSession();
+    if (!loginRunning()) login_ = Login::None;
+    view_ = View::Upload;
+    return TapResult::RedrawFull;
+  }
+
+  void loadSession() {
+    loggedInAs_.clear();
+    if (!storage::ready()) return;
+    size_t size = 0;
+    const storage::Blob blob = storage::loadBlob(bgg::kSessionSave, size);
+    if (!blob) return;
+    uint8_t key[bgg::kScrambleKeyBytes];
+    scrambleKey(key);
+    std::string cookie;
+    if (bgg::unpackSession(blob.get(), size, key, cookie)) {
+      bgg::sessionUsername(cookie, loggedInAs_);
+    } else {
+      Serial.println("PocketBGG: ignoring the saved login, which couldn't be read");
+    }
+    bgg::wipe(cookie);
+  }
+
+  TapResult tapUpload(int x, int y) {
+    if (ui::isOnBack(x, y)) {
+      view_ = selected_ >= 0 ? View::Details : View::List;
+      if (view_ == View::List && needsRefresh_) applyFilter();
+      return TapResult::RedrawFull;
+    }
+    if (!ui::isInBox(x, y, MARGIN, BUTTON_TOP, INNER_WIDTH, ui::PILL_HEIGHT)) return TapResult::Nothing;
+    if (loginRunning() || syncRunning()) return TapResult::Nothing;
+    if (!loggedInAs_.empty()) return logOut();
+
+    // The username comes from config.txt, as for a sync. The token isn't needed, so it goes at once.
+    configError_ = readConfig();
+    bgg::wipe(config_.token);
+    if (configError_ != bgg::ConfigError::None) {
+      login_ = Login::ConfigProblem;
+      return TapResult::Redraw;
+    }
+    loginUser_ = config_.username;
+    keyboard::Options options;
+    options.minLength = 1;
+    options.action = "LOG IN";
+    options.hint = nullptr;
+    keyboard::begin("BGG PASSWORD", options);
+    view_ = View::Password;
+    return TapResult::RedrawFull;
+  }
+
+  // LOG OUT forgets the login on this device. BGG keeps it until it ends by itself; changing
+  // the password on bgg.com ends it at once.
+  TapResult logOut() {
+    if (storage::ready()) storage::eraseBlob(bgg::kSessionSave);
+    Serial.println("PocketBGG: logged out");
+    loggedInAs_.clear();
+    login_ = Login::LoggedOut;
+    return TapResult::Redraw;
+  }
+
+  TapResult tapPassword(int x, int y) {
+    switch (keyboard::onTap(x, y)) {
+      case keyboard::Event::None:
+        return TapResult::Nothing;
+      case keyboard::Event::Changed:
+        return TapResult::Redraw;
+      case keyboard::Event::Back:
+        keyboard::wipe();
+        view_ = View::Upload;
+        return TapResult::RedrawFull;
+      case keyboard::Event::Join:
+        break;
+    }
+    // The password goes straight into the request's body, and the keyboard's copy is wiped.
+    std::string password = keyboard::text();
+    keyboard::wipe();
+    loginBody_ = bgg::loginBody(loginUser_, password);
+    bgg::wipe(password);
+    view_ = View::Upload;
+    if (network::state() == network::State::Connected) {
+      sendLogin();
+      return TapResult::RedrawFull;
+    }
+    login_ = Login::Joining;
+    return TapResult::OpenWifi;
+  }
+
+  void sendLogin() {
+    // As for a sync: the certificate needs the date, and the password mustn't go unchecked.
+    if (!wallClock::isSet()) {
+      endLogin(Login::NoClock);
+      return;
+    }
+    answer_.clear();
+    received_ = 0;
+    status_ = 0;
+    setCookies_.assign(SET_COOKIE_BYTES, '\0');
+    download::Options options;
+    options.rootCa = bgg::kBggRootCa;
+    options.postBody = loginBody_.data();
+    options.postBodySize = loginBody_.size();
+    options.contentType = bgg::kJsonType;
+    options.setCookies = setCookies_.data();
+    options.setCookiesBytes = setCookies_.size();
+    login_ = Login::Sending;
+    Serial.printf("PocketBGG: logging in as %s\n", loginUser_.c_str());
+    if (!download::start(bgg::kLoginUrl, download::Sink{this, keepAnswer, dropAnswer}, options)) endLogin(Login::Failed);
+  }
+
+  // Once the request has ended: the cookies, scrambled, to the card.
+  bool checkLogin() {
+    if (download::state() == download::State::Running) return false;
+    status_ = download::httpStatus();
+    std::string cookie;
+    Login result = Login::Failed;
+    if (status_ >= 200 && status_ < 300) {
+      result = Login::NoCookies;
+      if (bgg::sessionCookie(setCookies_.data(), cookie)) result = saveSession(cookie) ? Login::LoggedIn : Login::SaveFailed;
+    } else if (status_ >= 400 && status_ < 500) {
+      result = Login::Refused;
+    }
+    bgg::wipe(cookie);
+    // Only the status: the answer and its cookies are never logged.
+    Serial.printf("PocketBGG: login HTTP %d, %s\n", status_, result == Login::LoggedIn ? "logged in" : "no login");
+    endLogin(result);
+    return true;
+  }
+
+  bool saveSession(const std::string& cookie) {
+    uint8_t key[bgg::kScrambleKeyBytes];
+    scrambleKey(key);
+    std::vector<uint8_t> bytes;
+    const bool saved = storage::ready() && bgg::packSession(cookie, key, bytes) &&
+                       storage::saveBlob(bgg::kSessionSave, bytes.data(), bytes.size());
+    std::fill(bytes.begin(), bytes.end(), 0);
+    if (saved) bgg::sessionUsername(cookie, loggedInAs_);
+    return saved;
+  }
+
+  // The radio goes off, and the request's copies of the password and cookies are wiped.
+  void endLogin(Login result) {
+    network::turnOff();
+    bgg::wipe(loginBody_);
+    std::fill(setCookies_.begin(), setCookies_.end(), '\0');
+    std::vector<char>().swap(setCookies_);
+    std::string().swap(answer_);
+    login_ = result;
+  }
+
+  const char* loginText(char* out, size_t size) const {
+    switch (login_) {
+      case Login::None:
+        return "";
+      case Login::Joining:
+        return "JOINING WI-FI";
+      case Login::Sending:
+        return "LOGGING IN";
+      case Login::LoggedIn:
+        return "LOGGED IN";
+      case Login::LoggedOut:
+        return "LOGGED OUT";
+      case Login::Refused:
+        std::snprintf(out, size, "BGG REFUSED THE LOGIN (HTTP %d)", status_);
+        return out;
+      case Login::NoCookies:
+        return "BGG GAVE NO LOGIN BACK";
+      case Login::SaveFailed:
+        return "LOGIN COULDN'T BE SAVED ON THE CARD";
+      case Login::Failed:
+        if (status_ == 0) return "COULDN'T REACH BGG";
+        std::snprintf(out, size, "LOGIN FAILED (HTTP %d)", status_);
+        return out;
+      case Login::NoWifi:
+        return "NO WI-FI";
+      case Login::NoClock:
+        return "CLOCK NOT SET: PASSWORD NOT SENT";
+      case Login::ConfigProblem:
+        return bgg::configErrorText(configError_);
+    }
+    return "";
+  }
+
+  void drawUpload(uint8_t* frame) const {
+    ui::drawTextLeft(frame, Font::Size14, MARGIN, CAPTION_TOP, CAPTION_HEIGHT, "UPLOAD PLAYS");
+
+    char text[160];
+    if (queue_.empty()) {
+      std::snprintf(text, sizeof(text), "NO PLAYS WAITING");
+    } else {
+      std::snprintf(text, sizeof(text), "%u %s WAITING", static_cast<unsigned>(queue_.size()), queue_.size() == 1 ? "PLAY" : "PLAYS");
+    }
+    int top = LIST_TOP + GAP;
+    top += drawWrapped(frame, Font::Size30, MARGIN, top, INNER_WIDTH, text, Align::Center) + 2 * GAP;
+    fillRect(frame, MARGIN, top, INNER_WIDTH, ui::HAIRLINE, true);
+    top += 2 * GAP;
+
+    ui::drawTextLeft(frame, Font::Size14, MARGIN, top, CAPTION_HEIGHT, "BGG LOGIN");
+    top += CAPTION_HEIGHT + 4;
+    if (loggedInAs_.empty()) {
+      std::snprintf(text, sizeof(text), "NOT LOGGED IN");
+    } else {
+      std::snprintf(text, sizeof(text), "LOGGED IN AS %s", loggedInAs_.c_str());
+    }
+    top += drawWrapped(frame, Font::Size20, MARGIN, top, INNER_WIDTH, text) + GAP;
+
+    const char* note = loggedInAs_.empty()
+                           ? "UPLOADING NEEDS YOUR BGG PASSWORD, TYPED ONCE. IT GOES ONLY TO BGG AND ISN'T KEPT. BGG "
+                             "SENDS BACK A LOGIN THAT LASTS 30 DAYS, WHICH IS KEPT SCRAMBLED ON THE CARD."
+                           : "THE LOGIN IS KEPT SCRAMBLED ON THE CARD UNTIL BGG ENDS IT, AFTER 30 DAYS. LOG OUT FORGETS "
+                             "IT HERE; CHANGING YOUR PASSWORD ON BGG ENDS IT EVERYWHERE.";
+    top += drawWrapped(frame, Font::Size14, MARGIN, top, INNER_WIDTH, note) + GAP;
+    // A login for one account and a list synced from another would upload to the wrong one.
+    if (!loggedInAs_.empty() && !username_.empty() && strcasecmp(loggedInAs_.c_str(), username_.c_str()) != 0) {
+      std::snprintf(text, sizeof(text), "THIS LOGIN IS FOR %s, BUT THE LIST WAS SYNCED FOR %s.", loggedInAs_.c_str(),
+                    username_.c_str());
+      drawWrapped(frame, Font::Size14, MARGIN, top, INNER_WIDTH, text);
+    }
+
+    char status[64];
+    drawTextInBox(frame, Font::Size14, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, loginText(status, sizeof(status)));
+    if (loginRunning()) {
+      ui::drawDimmedPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "LOGGING IN");
+    } else if (syncRunning()) {
+      ui::drawDimmedPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, loggedInAs_.empty() ? "LOG IN" : "LOG OUT");
+    } else if (loggedInAs_.empty()) {
+      ui::drawPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "LOG IN", true);
+    } else {
+      ui::drawPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "LOG OUT", false);
+    }
+  }
+
   // --- The filter screen ---
 
   TapResult tapFilters(int x, int y) {
@@ -784,9 +1070,7 @@ class PocketBgg final : public App {
   // SYNC: the config first, so a missing or broken file never turns the radio on. Then straight
   // to work if Wi-Fi is already up, otherwise the Wi-Fi screen first.
   TapResult startSync() {
-    if (sync_ == Sync::Joining || sync_ == Sync::Waiting || sync_ == Sync::Downloading || sync_ == Sync::Stopping) {
-      return TapResult::Nothing;
-    }
+    if (syncRunning() || loginRunning()) return TapResult::Nothing;
     configError_ = readConfig();
     if (configError_ != bgg::ConfigError::None) {
       sync_ = Sync::ConfigProblem;
@@ -1272,8 +1556,10 @@ class PocketBgg final : public App {
     } else {
       ui::drawPill(frame, RANDOM_LEFT, BUTTON_TOP, BUTTON_WIDTH, "RANDOM", false);
     }
-    if (sync_ == Sync::Joining || sync_ == Sync::Waiting || sync_ == Sync::Downloading || sync_ == Sync::Stopping) {
+    if (syncRunning()) {
       ui::drawDimmedPill(frame, SYNC_LEFT, BUTTON_TOP, BUTTON_WIDTH, "SYNCING");
+    } else if (loginRunning()) {
+      ui::drawDimmedPill(frame, SYNC_LEFT, BUTTON_TOP, BUTTON_WIDTH, "SYNC");
     } else {
       ui::drawPill(frame, SYNC_LEFT, BUTTON_TOP, BUTTON_WIDTH, "SYNC", true);
     }
@@ -1455,7 +1741,8 @@ class PocketBgg final : public App {
                     queue_.size() == 1 ? "PLAY" : "PLAYS");
       drawTextInBox(frame, Font::Size14, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, waiting);
     }
-    ui::drawPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "LOG PLAY", true);
+    ui::drawPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, "LOG PLAY", true);
+    ui::drawPill(frame, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, "UPLOAD", false);
   }
 
   // "2-7 PLAYERS  -  30 MIN", or as much of it as BGG gave. False if it gave none.
@@ -1534,6 +1821,12 @@ class PocketBgg final : public App {
   uint32_t todayNumber_ = 0;
   int logPage_ = 0;
   const char* logMessage_ = nullptr;  // why SAVE didn't, until the next tap
+  // The BGG login: whose it is, read from the card, and a login under way.
+  Login login_ = Login::None;
+  std::string loggedInAs_;  // empty when not logged in
+  std::string loginUser_;   // config.txt's username, for the login being typed
+  std::string loginBody_;   // holds the password: wiped when the request ends
+  std::vector<char> setCookies_;  // the answer's Set-Cookie values, the download task's until it ends
 };
 
 }  // namespace
