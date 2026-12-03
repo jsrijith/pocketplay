@@ -31,10 +31,25 @@ struct Options {
   // never carries it to another server. The value is never logged.
   const char* headerName = nullptr;
   const char* headerValue = nullptr;
+  // A Cookie header value, such as "a=1; b=2". Like the header above, it's sent only to the
+  // starting server and never logged.
+  const char* cookie = nullptr;
+
+  // With a body, the request is a POST, sent exactly once: it's never resumed or retried and
+  // redirects aren't followed, so a dropped connection can't do the same thing twice.
+  const char* postBody = nullptr;
+  size_t postBodySize = 0;
+  const char* contentType = nullptr;  // such as "application/json"
+  // A POST only: the answer's Set-Cookie header values, each followed by '\n', written here
+  // while the request runs, so it's read only once the download has ended. Values that don't
+  // fit fail the request and leave this empty. They're never logged.
+  char* setCookies = nullptr;
+  size_t setCookiesBytes = 0;
 };
 
 // Returns false if Wi-Fi isn't connected or a download is already running. The URL, the
 // sink and everything the options point to must stay valid until the download has ended.
+// A POST's answer goes to the sink as a GET's does, and only when the status is 2xx.
 bool start(const char* url, const Sink& sink, const Options& options = Options{});
 
 State state();
