@@ -84,6 +84,7 @@ enum class GameId : uint16_t {
   TicTacToe = 0xE001,
   DotsAndBoxes = 0xE002,
   Reversi = 0xE003,
+  Farkle = 0xE004,
   // Reserved for host tests, which need an id no real game will ever use.
   Test = 0xFF01,
 };
@@ -101,7 +102,7 @@ enum class GameId : uint16_t {
 constexpr GameId kAllGameIds[] = {
     GameId::Chess,        GameId::ConnectFour, GameId::Battleship, GameId::Jaipur, GameId::Checkers, GameId::Yahtzee,
     GameId::Knucklebones, GameId::SeaSalt,     GameId::ToyBattle,  GameId::Go,     GameId::Hex,      GameId::Test,
-    GameId::TicTacToe,    GameId::DotsAndBoxes, GameId::Reversi,
+    GameId::TicTacToe,    GameId::DotsAndBoxes, GameId::Reversi,     GameId::Farkle,
 };
 
 constexpr bool gameIdsAreDistinct() {
