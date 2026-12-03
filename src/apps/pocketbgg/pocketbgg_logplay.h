@@ -38,6 +38,13 @@ struct PlayLog {
 // A real calendar date from 2000 to 2099, leap years included.
 bool validDate(int year, int month, int day);
 
+// The date `days` days on (or back, if negative) from a valid date, one day at a time. A step
+// that would leave 2000-2099 stops at the edge instead.
+void addDays(int& year, int& month, int& day, int days);
+
+// A valid date as YYYYMMDD, which compares in date order.
+uint32_t dateNumber(int year, int month, int day);
+
 // A game, a valid date, 1 to kMaxPlayers players, each with a name of printable ASCII up to
 // kMaxPlayerName, and a username, if any, of the same.
 bool validPlay(const PlayLog& play);

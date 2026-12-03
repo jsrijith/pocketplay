@@ -39,6 +39,24 @@ void testDates() {
   check(!validDate(1999, 12, 31) && !validDate(2100, 1, 1), "years outside 2000-2099");
 }
 
+bool stepsTo(int y, int m, int d, int days, int wy, int wm, int wd) {
+  addDays(y, m, d, days);
+  return y == wy && m == wm && d == wd;
+}
+
+void testAddDays() {
+  check(stepsTo(2026, 12, 3, 1, 2026, 12, 4) && stepsTo(2026, 12, 3, -1, 2026, 12, 2), "a day on and back");
+  check(stepsTo(2026, 12, 31, 1, 2027, 1, 1) && stepsTo(2027, 1, 1, -1, 2026, 12, 31), "across a year");
+  check(stepsTo(2026, 4, 30, 1, 2026, 5, 1) && stepsTo(2026, 5, 1, -1, 2026, 4, 30), "across a short month");
+  check(stepsTo(2028, 2, 28, 1, 2028, 2, 29) && stepsTo(2028, 3, 1, -1, 2028, 2, 29), "a leap day");
+  check(stepsTo(2027, 2, 28, 1, 2027, 3, 1) && stepsTo(2027, 3, 1, -1, 2027, 2, 28), "no leap day in 2027");
+  check(stepsTo(2026, 12, 3, 0, 2026, 12, 3), "no days");
+  check(stepsTo(2026, 12, 3, -365, 2025, 12, 3) && stepsTo(2026, 1, 1, 365, 2027, 1, 1), "a year of days");
+  check(stepsTo(2000, 1, 2, -5, 2000, 1, 1) && stepsTo(2099, 12, 30, 5, 2099, 12, 31), "stops at the edges");
+  check(stepsTo(2026, 2, 30, 1, 2026, 2, 30), "an invalid date is left alone");
+  check(dateNumber(2026, 12, 3) == 20261203 && dateNumber(2026, 12, 3) < dateNumber(2027, 1, 1), "date numbers compare");
+}
+
 void testValidPlay() {
   check(validPlay(twoPlayers()), "two players, one a BGG user");
 
@@ -164,6 +182,7 @@ void testCookies() {
 
 int main() {
   testDates();
+  testAddDays();
   testValidPlay();
   testJson();
   testAnswer();

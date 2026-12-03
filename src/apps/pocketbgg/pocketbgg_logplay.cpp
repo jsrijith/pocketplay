@@ -8,6 +8,12 @@ namespace pocketbgg {
 
 namespace {
 
+int daysIn(int year, int month) {
+  static const int kDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+  return kDays[month - 1] + (month == 2 && leap ? 1 : 0);
+}
+
 bool printable(const std::string& text, size_t maxBytes) {
   if (text.size() > maxBytes) return false;
   for (char c : text) {
@@ -68,9 +74,35 @@ bool readSetCookie(const std::string& line, std::string& name, std::string& valu
 
 bool validDate(int year, int month, int day) {
   if (year < 2000 || year > 2099 || month < 1 || month > 12 || day < 1) return false;
-  static const int kDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-  const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-  return day <= kDays[month - 1] + (month == 2 && leap ? 1 : 0);
+  return day <= daysIn(year, month);
+}
+
+void addDays(int& year, int& month, int& day, int days) {
+  if (!validDate(year, month, day)) return;
+  for (; days > 0; --days) {
+    if (year == 2099 && month == 12 && day == 31) return;
+    if (++day > daysIn(year, month)) {
+      day = 1;
+      if (++month > 12) {
+        month = 1;
+        ++year;
+      }
+    }
+  }
+  for (; days < 0; ++days) {
+    if (year == 2000 && month == 1 && day == 1) return;
+    if (--day < 1) {
+      if (--month < 1) {
+        month = 12;
+        --year;
+      }
+      day = daysIn(year, month);
+    }
+  }
+}
+
+uint32_t dateNumber(int year, int month, int day) {
+  return static_cast<uint32_t>(year) * 10000 + static_cast<uint32_t>(month) * 100 + static_cast<uint32_t>(day);
 }
 
 bool validPlay(const PlayLog& play) {

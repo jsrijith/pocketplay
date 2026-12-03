@@ -266,7 +266,7 @@ PocketPlay keeps everything it saves in one hidden folder, `/.pocketplay/`. A fe
 | Crown & Crest | `crowncrest.sav` | The current turn |
 | Sensei Duel | `senseiduel.sav` | The cards dealt |
 | Calculator | `calculator.sav` | The calculation on screen |
-| PocketBGG | `pocketbgg-list.bin`, `pocketbgg-filter.sav`, and `pocketbgg-t<game>-<picture>.bin` for each cover | Your synced collection, the filter, and the covers |
+| PocketBGG | `pocketbgg-list.bin`, `pocketbgg-filter.sav`, `pocketbgg-t<game>-<picture>.bin` for each cover, `pocketbgg-regulars.bin` and `pocketbgg-queue.bin` | Your synced collection, the filter, the covers, the people you play with most, and the plays logged but not yet uploaded |
 
 **Good to know:**
 

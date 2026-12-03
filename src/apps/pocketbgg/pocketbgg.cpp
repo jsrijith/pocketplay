@@ -4,6 +4,7 @@
 
 #include <esp_random.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -25,8 +26,12 @@
 #include "pocketbgg_image.h"
 #include "pocketbgg_plays.h"
 #include "pocketbgg_list.h"
+#include "pocketbgg_logplay.h"
+#include "pocketbgg_logsave.h"
+#include "pocketbgg_regulars.h"
 #include "pocketbgg_save.h"
 #include "pocketbgg_thumbs.h"
+#include "ui/keyboard.h"
 #include "ui/ui.h"
 
 namespace bgg = pocketbgg;
@@ -38,7 +43,8 @@ namespace {
 // then a status line and FILTER, RANDOM and SYNC along the bottom. The Up and Down buttons turn the
 // pages. The details: the same caption with which game this is, the game's cover, the name
 // large, the year, plays and status, players and time, and the date last played; Up and Down
-// step through the games.
+// step through the games. LOG PLAY on the details opens a screen to log a play of that game:
+// the date, then the regulars and anyone added, each with a PLAYED and a WON box.
 constexpr int MARGIN = 16;
 constexpr int GAP = 12;
 constexpr int INNER_WIDTH = SCREEN_WIDTH - 2 * MARGIN;
@@ -115,6 +121,36 @@ constexpr uint32_t COVER_PROGRESS_MS = 10000;
 // every other game.
 constexpr int MAX_COVERS_UNANSWERED = 5;
 
+// The LOG PLAY screen: the game's name in up to two lines, the date between < and >, a line
+// labelling the boxes, then a row per player, paged by Up and Down, above a status line and
+// + PLAYER and SAVE.
+constexpr int LOG_ROW_HEIGHT = 52;
+constexpr int LOG_HEAD_HEIGHT = 20;
+constexpr int DATE_BUTTON = 64;          // the width of < and >
+constexpr int WON_COLUMN = 72;           // a row's right end: its WON box, and where a tap marks a win
+constexpr int PLAYED_COLUMN = 88;        // the PLAYED box's column, left of WON
+constexpr int HALF_WIDTH = (INNER_WIDTH - GAP) / 2;
+constexpr size_t MAX_CANDIDATES = 2 * bgg::kMaxPlayers;  // the regulars and anyone added
+
+struct LogLayout {
+  int nameTop;
+  int dateTop;
+  int headTop;
+  int rowsTop;
+  int rowsPerPage;
+};
+
+// Drawing and tapping both read this, so they can't drift apart.
+LogLayout logLayout() {
+  LogLayout layout{};
+  layout.nameTop = LIST_TOP;
+  layout.dateTop = layout.nameTop + 2 * lineHeight(Font::Size20) + GAP;
+  layout.headTop = layout.dateTop + ui::PILL_HEIGHT + GAP;
+  layout.rowsTop = layout.headTop + LOG_HEAD_HEIGHT + ui::ROW_GAP;
+  layout.rowsPerPage = (LIST_BOTTOM - layout.rowsTop + ui::ROW_GAP) / (LOG_ROW_HEIGHT + ui::ROW_GAP);
+  return layout;
+}
+
 int rowHeight(const bgg::Game& game) {
   return ROW_PAD_TOP + wrappedHeight(NAME_FONT, NAME_WIDTH, game.name.c_str()) + META_HEIGHT + ROW_PAD_BOTTOM;
 }
@@ -131,12 +167,15 @@ class PocketBgg final : public App {
     if (loaded_) return;
     loaded_ = true;
     loadFilter();
+    loadQueue();
     showGames({});  // one empty page until a list is loaded or synced, so there's always a page 1
     loadList();
   }
 
   TapResult onTap(int x, int y) override {
     if (view_ == View::Filters) return tapFilters(x, y);
+    if (view_ == View::LogPlay) return tapLog(x, y);
+    if (view_ == View::PlayerName) return tapName(x, y);
     if (ui::isOnBack(x, y)) {
       if (view_ == View::Details) {
         // Back to the page holding the game shown last, which Up and Down may have moved on
@@ -161,7 +200,10 @@ class PocketBgg final : public App {
       stopSync();
       return TapResult::Leave;
     }
-    if (view_ == View::Details) return TapResult::Nothing;
+    if (view_ == View::Details) {
+      if (ui::isInBox(x, y, MARGIN, BUTTON_TOP, INNER_WIDTH, ui::PILL_HEIGHT)) return openLog(games_[visible_[selected_]]);
+      return TapResult::Nothing;
+    }
 
     if (ui::isInBox(x, y, SYNC_LEFT, BUTTON_TOP, BUTTON_WIDTH, ui::PILL_HEIGHT)) return startSync();
     if (ui::isInBox(x, y, FILTER_LEFT, BUTTON_TOP, BUTTON_WIDTH, ui::PILL_HEIGHT)) {
@@ -188,6 +230,11 @@ class PocketBgg final : public App {
   TapResult onDownPressed() override { return step(1); }
 
   void draw(uint8_t* frame) override {
+    // The keyboard is a whole screen, with its own BACK.
+    if (view_ == View::PlayerName) {
+      keyboard::draw(frame);
+      return;
+    }
     ui::drawBand(frame, name(), nullptr, true);
     switch (view_) {
       case View::List:
@@ -198,6 +245,11 @@ class PocketBgg final : public App {
         break;
       case View::Filters:
         drawFilters(frame);
+        break;
+      case View::LogPlay:
+        drawLog(frame);
+        break;
+      case View::PlayerName:
         break;
     }
   }
@@ -266,10 +318,11 @@ class PocketBgg final : public App {
     }
   }
 
-  bool saveFailed() const override { return saveFailed_ || filterSaveFailed_; }
+  bool saveFailed() const override { return saveFailed_ || filterSaveFailed_ || queueSaveFailed_; }
   void retrySave() override {
     if (saveFailed_) saveList();
     if (filterSaveFailed_) saveFilter();
+    if (queueSaveFailed_) saveQueue();
   }
 
  private:
@@ -277,7 +330,7 @@ class PocketBgg final : public App {
   int firstRow() const { return pages_[page_]; }
   int endRow() const { return page_ + 1 < pageCount() ? pages_[page_ + 1] : static_cast<int>(visible_.size()); }
 
-  enum class View { List, Details, Filters };
+  enum class View { List, Details, Filters, LogPlay, PlayerName };
   enum class Phase { Collection, Plays, Covers };
 
   // A new collection, shown through the filter.
@@ -296,7 +349,319 @@ class PocketBgg final : public App {
     pages_ = bgg::paginate(heights_, LIST_ROOM, ui::ROW_GAP);
     page_ = 0;
     selected_ = -1;
-    view_ = View::List;
+    // A sync can bring a new list while a play is being logged. That screen holds its own copy of
+    // the game, so it stays, and leaving it goes to the list.
+    if (view_ != View::LogPlay && view_ != View::PlayerName) view_ = View::List;
+  }
+
+  // --- Logging a play ---
+
+  struct Candidate {
+    std::string name;
+    std::string username;  // their BGG account, or empty
+    bool playing = false;
+    bool won = false;
+  };
+
+  // LOG PLAY on a game's details: today's date, and the regulars from the last sync, none ticked.
+  TapResult openLog(const bgg::Game& game) {
+    logGameId_ = game.id;
+    logGameName_ = game.name;
+    setToday();
+    candidates_.clear();
+    for (const bgg::Regular& r : loadRegulars()) candidates_.push_back(Candidate{r.name, r.username, false, false});
+    logPage_ = 0;
+    logMessage_ = nullptr;
+    view_ = View::LogPlay;
+    return TapResult::RedrawFull;
+  }
+
+  // Today in the time zone chosen in Settings. Without the clock, the day of the last sync, with
+  // no limit on stepping forward, as today isn't known.
+  void setToday() {
+    todayKnown_ = wallClock::isSet();
+    time_t now = todayKnown_ ? std::time(nullptr) : static_cast<time_t>(syncedAt_);
+    tm local{};
+    localtime_r(&now, &local);
+    logYear_ = local.tm_year + 1900;
+    logMonth_ = local.tm_mon + 1;
+    logDay_ = local.tm_mday;
+    if (!bgg::validDate(logYear_, logMonth_, logDay_)) {
+      logYear_ = 2026;
+      logMonth_ = 1;
+      logDay_ = 1;
+      todayKnown_ = false;
+    }
+    todayNumber_ = bgg::dateNumber(logYear_, logMonth_, logDay_);
+  }
+
+  std::vector<bgg::Regular> loadRegulars() const {
+    std::vector<bgg::Regular> regulars;
+    if (!storage::ready()) return regulars;
+    size_t size = 0;
+    const storage::Blob blob = storage::loadBlob(bgg::kRegularsSave, size);
+    if (blob && !bgg::unpackRegulars(blob.get(), size, regulars)) Serial.println("PocketBGG: ignoring the saved regulars");
+    return regulars;
+  }
+
+  // Once every page of plays has been read: a sync stopped partway keeps the last full count.
+  void saveRegulars() {
+    if (!storage::ready()) return;
+    const std::vector<bgg::Regular> regulars = bgg::topRegulars(playerCounts_);
+    std::vector<uint8_t> bytes;
+    if (!bgg::packRegulars(regulars, bytes) || !storage::saveBlob(bgg::kRegularsSave, bytes.data(), bytes.size())) {
+      Serial.println("PocketBGG: the regulars couldn't be saved");
+      return;
+    }
+    Serial.printf("PocketBGG: %u regulars saved, of %u people in the plays\n", static_cast<unsigned>(regulars.size()),
+                  static_cast<unsigned>(playerCounts_.size()));
+  }
+
+  void loadQueue() {
+    if (!storage::ready()) return;
+    size_t size = 0;
+    const storage::Blob blob = storage::loadBlob(bgg::kQueueSave, size);
+    if (blob && !bgg::unpackQueue(blob.get(), size, queue_)) Serial.println("PocketBGG: ignoring the saved queue, which couldn't be read");
+    if (!queue_.empty()) Serial.printf("PocketBGG: %u plays waiting to upload\n", static_cast<unsigned>(queue_.size()));
+  }
+
+  // On every change, as the save rules ask: a play saved here survives a flat battery.
+  void saveQueue() {
+    if (!storage::ready()) {
+      queueSaveFailed_ = true;
+      return;
+    }
+    std::vector<uint8_t> bytes;
+    queueSaveFailed_ = !bgg::packQueue(queue_, bytes) || !storage::saveBlob(bgg::kQueueSave, bytes.data(), bytes.size());
+    Serial.printf("PocketBGG: %u plays waiting, saved%s\n", static_cast<unsigned>(queue_.size()), queueSaveFailed_ ? " FAILED" : "");
+  }
+
+  int logPageCount() const {
+    const int perPage = logLayout().rowsPerPage;
+    const int count = static_cast<int>(candidates_.size());
+    return count == 0 ? 1 : (count + perPage - 1) / perPage;
+  }
+
+  int playingCount() const {
+    int count = 0;
+    for (const Candidate& c : candidates_) count += c.playing ? 1 : 0;
+    return count;
+  }
+
+  bool atToday() const { return todayKnown_ && bgg::dateNumber(logYear_, logMonth_, logDay_) >= todayNumber_; }
+  bool atFirstDay() const { return logYear_ == 2000 && logMonth_ == 1 && logDay_ == 1; }
+  bool canSave() const {
+    const int playing = playingCount();
+    return playing > 0 && playing <= static_cast<int>(bgg::kMaxPlayers);
+  }
+
+  TapResult tapLog(int x, int y) {
+    const LogLayout layout = logLayout();
+    if (ui::isOnBack(x, y)) return leaveLog();
+    logMessage_ = nullptr;
+
+    if (ui::isInBox(x, y, MARGIN, layout.dateTop, DATE_BUTTON, ui::PILL_HEIGHT)) {
+      if (atFirstDay()) return TapResult::Nothing;
+      bgg::addDays(logYear_, logMonth_, logDay_, -1);
+      return TapResult::Redraw;
+    }
+    if (ui::isInBox(x, y, MARGIN + INNER_WIDTH - DATE_BUTTON, layout.dateTop, DATE_BUTTON, ui::PILL_HEIGHT)) {
+      if (atToday()) return TapResult::Nothing;
+      bgg::addDays(logYear_, logMonth_, logDay_, 1);
+      return TapResult::Redraw;
+    }
+
+    const int first = logPage_ * layout.rowsPerPage;
+    const int end = std::min(first + layout.rowsPerPage, static_cast<int>(candidates_.size()));
+    for (int i = first; i < end; i++) {
+      const int top = layout.rowsTop + (i - first) * (LOG_ROW_HEIGHT + ui::ROW_GAP);
+      if (!ui::isInBox(x, y, MARGIN, top, INNER_WIDTH, LOG_ROW_HEIGHT)) continue;
+      Candidate& c = candidates_[i];
+      if (x >= MARGIN + INNER_WIDTH - WON_COLUMN) {
+        // A win counts only for someone who played, so marking one ticks PLAYED too.
+        c.won = !c.won;
+        if (c.won) c.playing = true;
+      } else {
+        c.playing = !c.playing;
+        if (!c.playing) c.won = false;
+      }
+      return TapResult::Redraw;
+    }
+
+    if (ui::isInBox(x, y, MARGIN, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) {
+      if (candidates_.size() >= MAX_CANDIDATES) return TapResult::Nothing;
+      keyboard::Options options;
+      options.minLength = 1;
+      options.maxLength = static_cast<int>(bgg::kMaxPlayerName);
+      options.action = "ADD";
+      options.hint = nullptr;
+      keyboard::begin("PLAYER'S NAME", options);
+      view_ = View::PlayerName;
+      return TapResult::RedrawFull;
+    }
+    if (ui::isInBox(x, y, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) return saveLog();
+    return TapResult::Nothing;
+  }
+
+  // BACK, or after SAVE: to the game's details, or the list if a sync has replaced it meanwhile.
+  TapResult leaveLog() {
+    candidates_.clear();
+    view_ = selected_ >= 0 ? View::Details : View::List;
+    if (view_ == View::List && needsRefresh_) applyFilter();
+    return TapResult::RedrawFull;
+  }
+
+  // SAVE: the play joins the queue on the card at once, so it's kept with no Wi-Fi.
+  TapResult saveLog() {
+    if (!canSave()) {
+      logMessage_ = playingCount() == 0 ? "TICK WHO PLAYED FIRST" : "AT MOST 12 PLAYERS";
+      return TapResult::Redraw;
+    }
+    if (queue_.size() >= bgg::kMaxQueued) {
+      logMessage_ = "50 PLAYS WAITING ALREADY: UPLOAD FIRST";
+      return TapResult::Redraw;
+    }
+    bgg::PlayLog play;
+    play.gameId = logGameId_;
+    play.year = logYear_;
+    play.month = logMonth_;
+    play.day = logDay_;
+    for (const Candidate& c : candidates_) {
+      if (c.playing) play.players.push_back(bgg::LoggedPlayer{c.name, c.username, c.won});
+    }
+    if (!bgg::validPlay(play)) {
+      logMessage_ = "THIS PLAY CAN'T BE SAVED";
+      return TapResult::Redraw;
+    }
+    queue_.push_back(std::move(play));
+    saveQueue();
+    Serial.printf("PocketBGG: play of game %u on %04d-%02d-%02d, %u players, queued\n", static_cast<unsigned>(logGameId_), logYear_,
+                  logMonth_, logDay_, static_cast<unsigned>(queue_.back().players.size()));
+    return leaveLog();
+  }
+
+  TapResult tapName(int x, int y) {
+    switch (keyboard::onTap(x, y)) {
+      case keyboard::Event::None:
+        return TapResult::Nothing;
+      case keyboard::Event::Changed:
+        return TapResult::Redraw;
+      case keyboard::Event::Back:
+        view_ = View::LogPlay;
+        return TapResult::RedrawFull;
+      case keyboard::Event::Join:
+        break;
+    }
+    // ADD: someone already on the list is ticked rather than added twice.
+    std::string name = keyboard::text();
+    while (!name.empty() && name.back() == ' ') name.pop_back();
+    while (!name.empty() && name.front() == ' ') name.erase(name.begin());
+    if (name.empty()) return TapResult::Nothing;
+    int at = -1;
+    for (int i = 0; i < static_cast<int>(candidates_.size()); i++) {
+      if (strcasecmp(candidates_[i].name.c_str(), name.c_str()) == 0) at = i;
+    }
+    if (at < 0) {
+      candidates_.push_back(Candidate{name, "", true, false});
+      at = static_cast<int>(candidates_.size()) - 1;
+    } else {
+      candidates_[at].playing = true;
+    }
+    logPage_ = at / logLayout().rowsPerPage;
+    view_ = View::LogPlay;
+    return TapResult::RedrawFull;
+  }
+
+  // "3 DEC 2026".
+  void logDateText(char* out, size_t size) const {
+    static const char* const MONTHS[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+    std::snprintf(out, size, "%d %s %d", logDay_, MONTHS[(logMonth_ - 1) % 12], logYear_);
+  }
+
+  void drawLog(uint8_t* frame) const {
+    const LogLayout layout = logLayout();
+    ui::drawTextLeft(frame, Font::Size14, MARGIN, CAPTION_TOP, CAPTION_HEIGHT, "LOG A PLAY");
+    if (logPageCount() > 1) {
+      char page[24];
+      std::snprintf(page, sizeof(page), "PAGE %d OF %d", logPage_ + 1, logPageCount());
+      const int width = textWidth(Font::Size14, page);
+      ui::drawTextLeft(frame, Font::Size14, MARGIN + INNER_WIDTH - width, CAPTION_TOP, CAPTION_HEIGHT, page);
+    }
+
+    // The game's name in two lines at most, in the smaller cut if it needs it, never cut short.
+    const int nameRoom = 2 * lineHeight(Font::Size20);
+    const Font nameFont = wrappedHeight(Font::Size20, INNER_WIDTH, logGameName_.c_str()) <= nameRoom ? Font::Size20 : Font::Size14;
+    const int nameHeight = wrappedHeight(nameFont, INNER_WIDTH, logGameName_.c_str());
+    drawWrapped(frame, nameFont, MARGIN, layout.nameTop + std::max(0, (nameRoom - nameHeight) / 2), INNER_WIDTH,
+                logGameName_.c_str(), Align::Center);
+
+    // The date, between a step back and a step on. Forward stops at today.
+    if (atFirstDay()) {
+      ui::drawDimmedPill(frame, MARGIN, layout.dateTop, DATE_BUTTON, "<");
+    } else {
+      ui::drawPill(frame, MARGIN, layout.dateTop, DATE_BUTTON, "<", false);
+    }
+    const int nextLeft = MARGIN + INNER_WIDTH - DATE_BUTTON;
+    if (atToday()) {
+      ui::drawDimmedPill(frame, nextLeft, layout.dateTop, DATE_BUTTON, ">");
+    } else {
+      ui::drawPill(frame, nextLeft, layout.dateTop, DATE_BUTTON, ">", false);
+    }
+    char date[40];
+    logDateText(date, sizeof(date));
+    drawTextInBox(frame, Font::Size20, MARGIN + DATE_BUTTON, layout.dateTop, INNER_WIDTH - 2 * DATE_BUTTON, ui::PILL_HEIGHT, date);
+
+    // The boxes' labels, over their columns.
+    const int wonLeft = MARGIN + INNER_WIDTH - WON_COLUMN;
+    const int playedLeft = wonLeft - PLAYED_COLUMN;
+    ui::drawTextLeft(frame, Font::Size14, MARGIN + ROW_INSET, layout.headTop, LOG_HEAD_HEIGHT, "WHO PLAYED");
+    drawTextInBox(frame, Font::Size10, playedLeft, layout.headTop, PLAYED_COLUMN, LOG_HEAD_HEIGHT, "PLAYED");
+    drawTextInBox(frame, Font::Size10, wonLeft, layout.headTop, WON_COLUMN, LOG_HEAD_HEIGHT, "WON");
+
+    if (candidates_.empty()) {
+      const char* text = "NO PLAYERS YET.\n\nTAP + PLAYER TO ADD ONE. A SYNC FILLS THIS WITH THE PEOPLE YOU PLAY WITH MOST.";
+      const int room = LIST_BOTTOM - layout.rowsTop;
+      const int height = wrappedHeight(Font::Size20, INNER_WIDTH, text);
+      drawWrapped(frame, Font::Size20, MARGIN, layout.rowsTop + (room - height) / 2, INNER_WIDTH, text, Align::Center);
+    }
+    const int first = logPage_ * layout.rowsPerPage;
+    const int end = std::min(first + layout.rowsPerPage, static_cast<int>(candidates_.size()));
+    for (int i = first; i < end; i++) {
+      const Candidate& c = candidates_[i];
+      const int top = layout.rowsTop + (i - first) * (LOG_ROW_HEIGHT + ui::ROW_GAP);
+      drawRectOutline(frame, MARGIN, top, INNER_WIDTH, LOG_ROW_HEIGHT, ui::HAIRLINE);
+      const Font font = textWidth(Font::Size20, c.name.c_str()) <= playedLeft - MARGIN - 2 * ROW_INSET ? Font::Size20 : Font::Size14;
+      ui::drawTextLeft(frame, font, MARGIN + ROW_INSET, top, LOG_ROW_HEIGHT, c.name.c_str());
+      drawBox(frame, playedLeft + (PLAYED_COLUMN - BOX) / 2, top + (LOG_ROW_HEIGHT - BOX) / 2, c.playing);
+      drawBox(frame, wonLeft + (WON_COLUMN - BOX) / 2, top + (LOG_ROW_HEIGHT - BOX) / 2, c.won);
+    }
+
+    char status[64];
+    const char* text = logMessage_;
+    if (text == nullptr) {
+      int won = 0;
+      for (const Candidate& c : candidates_) won += c.won ? 1 : 0;
+      const int playing = playingCount();
+      std::snprintf(status, sizeof(status), "%d %s, %d WON", playing, playing == 1 ? "PLAYER" : "PLAYERS", won);
+      text = status;
+    }
+    drawTextInBox(frame, Font::Size14, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, text);
+    if (candidates_.size() >= MAX_CANDIDATES) {
+      ui::drawDimmedPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, "+ PLAYER");
+    } else {
+      ui::drawPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, "+ PLAYER", false);
+    }
+    if (canSave()) {
+      ui::drawPill(frame, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, "SAVE", true);
+    } else {
+      ui::drawDimmedPill(frame, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, "SAVE");
+    }
+  }
+
+  // An on/off box: an outline, filled inside when on, as on the filter screen.
+  static void drawBox(uint8_t* frame, int left, int top, bool on) {
+    drawRectOutline(frame, left, top, BOX, BOX, ui::RULE);
+    if (on) fillRect(frame, left + 7, top + 7, BOX - 14, BOX - 14, true);
   }
 
   // --- The filter screen ---
@@ -570,6 +935,7 @@ class PocketBgg final : public App {
   void startPlays() {
     phase_ = Phase::Plays;
     latest_.clear();
+    playerCounts_.clear();
     playsPage_ = 1;
     playsPages_ = 0;
     nextPage();
@@ -600,6 +966,7 @@ class PocketBgg final : public App {
       return;
     }
     bgg::addPlays(page, latest_);
+    bgg::addPlayers(page, playerCounts_);
     playsPages_ = bgg::playsPages(page.total);
     const bool complete = playsPage_ >= playsPages_;
     bgg::applyLastPlayed(games_, latest_, complete);
@@ -614,6 +981,7 @@ class PocketBgg final : public App {
     for (const bgg::Game& g : games_) dated += g.lastPlayed != 0;
     Serial.printf("PocketBGG: last-played dates for %u of %u games\n", dated, static_cast<unsigned>(games_.size()));
     saveList();
+    saveRegulars();
     refreshOrder();
     startCovers();
   }
@@ -938,6 +1306,12 @@ class PocketBgg final : public App {
 
   TapResult step(int by) {
     if (view_ == View::List) return turnPage(by);
+    if (view_ == View::LogPlay) {
+      const int next = bgg::stepRow(logPage_, by, logPageCount());
+      if (next < 0) return TapResult::Nothing;
+      logPage_ = next;
+      return TapResult::Redraw;
+    }
     if (view_ != View::Details) return TapResult::Nothing;
     const int next = bgg::stepRow(selected_, by, static_cast<int>(visible_.size()));
     if (next < 0) return TapResult::Nothing;
@@ -1074,6 +1448,14 @@ class PocketBgg final : public App {
     lineTop += lineHeight(Font::Size14) + GAP;
     // BGG asks apps that use its data to say so.
     drawTextInBox(frame, Font::Size10, MARGIN, lineTop, INNER_WIDTH, lineHeight(Font::Size10), "POWERED BY BGG");
+
+    if (!queue_.empty()) {
+      char waiting[48];
+      std::snprintf(waiting, sizeof(waiting), "%u %s WAITING TO UPLOAD", static_cast<unsigned>(queue_.size()),
+                    queue_.size() == 1 ? "PLAY" : "PLAYS");
+      drawTextInBox(frame, Font::Size14, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, waiting);
+    }
+    ui::drawPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "LOG PLAY", true);
   }
 
   // "2-7 PLAYERS  -  30 MIN", or as much of it as BGG gave. False if it gave none.
@@ -1138,6 +1520,20 @@ class PocketBgg final : public App {
   uint32_t coversStartMs_ = 0;
   uint32_t coverStartMs_ = 0;
   uint32_t lastCoverDrawMs_ = 0;
+  bgg::PlayerCounts playerCounts_;  // everyone in the plays read so far, for the regulars
+  // Logging a play: the plays waiting to upload, and the screen's state while it's open.
+  std::vector<bgg::PlayLog> queue_;
+  bool queueSaveFailed_ = false;
+  std::vector<Candidate> candidates_;
+  uint32_t logGameId_ = 0;
+  std::string logGameName_;  // a copy, as a sync may replace games_ meanwhile
+  int logYear_ = 2026;
+  int logMonth_ = 1;
+  int logDay_ = 1;
+  bool todayKnown_ = false;
+  uint32_t todayNumber_ = 0;
+  int logPage_ = 0;
+  const char* logMessage_ = nullptr;  // why SAVE didn't, until the next tap
 };
 
 }  // namespace
