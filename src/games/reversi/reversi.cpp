@@ -530,8 +530,9 @@ class Reversi final : public Game, public linkplay::MatchHost {
       ui::drawTextLeft(frame, Font::Size14, r.x + 44, r.y, box, sideName(colour));
       char count[8];
       snprintf(count, sizeof(count), "%d", b.count(colour));
-      const int cap = capHeight(Font::Size30);
-      drawText(frame, Font::Size30, r.x + r.w - 4, r.y + (box - cap) / 2 + cap, count, Align::Right);
+      // The name's size, so a two-digit count stays clear of COMPUTER.
+      const int cap = capHeight(Font::Size14);
+      drawText(frame, Font::Size14, r.x + r.w - 4, r.y + (box - cap) / 2 + cap, count, Align::Right);
       const bool toMove = link_.active() ? (colour == colour_) == link_.yourTurn() : b.turn == colour;
       if (underline && toMove) fillRect(frame, r.x, r.y + r.h - 4, r.w, 4, true);
     }
