@@ -4,7 +4,7 @@ What's new in each release, written for players. Each release's notes on GitHub 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
-## Unreleased
+## 0.13.0
 
 - **Farkle: `PLAY NEARBY`**, a game against a second Sticky. A coin toss picks who rolls first. Your rolls stay on your Sticky until you bank or Farkle, then the whole turn arrives on the other one, with the dice you ended on. Whoever didn't take the last turn rolls first in the next game. Nearby games don't count in the record, and your game on one Sticky is waiting when you leave.
 - **Knucklebones: `PLAY NEARBY`**, a match against a second Sticky. A coin toss picks who goes first, and whoever didn't place the last die opens the next match. The final board stays up for a moment, saying who won, so both players see the last die land. Nearby matches count in your record, and your own match against the computer is waiting when you leave.
