@@ -137,6 +137,8 @@ constexpr size_t MAX_CANDIDATES = 2 * bgg::kMaxPlayers;  // the regulars and any
 // BGG's login answer sets about eight cookies, some twice to delete old copies: a few hundred
 // bytes each at most.
 constexpr size_t SET_COOKIE_BYTES = 4096;
+// UPLOAD sends one play at a time, with a pause between, so as not to hammer BGG's website.
+constexpr uint32_t UPLOAD_PAUSE_MS = 2000;
 
 struct LogLayout {
   int nameTop;
@@ -197,8 +199,9 @@ class PocketBgg final : public App {
         }
         return TapResult::RedrawFull;
       }
-      // A login takes seconds, and is left to finish.
-      if (login_ == Login::Sending) return TapResult::Nothing;
+      // A login or a play takes seconds, and is left to finish. Between plays, the upload stops.
+      if (login_ == Login::Sending || upload_ == Upload::Sending) return TapResult::Nothing;
+      if (upload_ == Upload::Waiting) endUpload(Upload::Stopped);
       // A download has to stop before the radio can go off, so the first BACK asks it to, and
       // the app stays until it has.
       if (sync_ == Sync::Downloading || sync_ == Sync::Stopping) {
@@ -274,6 +277,12 @@ class PocketBgg final : public App {
   // redraw.
   bool update() override {
     if (login_ == Login::Sending) return checkLogin();
+    if (upload_ == Upload::Sending) return checkUpload();
+    if (upload_ == Upload::Waiting) {
+      if (millis() - waitStartMs_ < UPLOAD_PAUSE_MS) return false;
+      sendPlay();
+      return true;
+    }
     if (sync_ == Sync::Waiting) {
       if (millis() - waitStartMs_ < RETRY_WAIT_MS) return false;
       startAttempt();
@@ -321,11 +330,20 @@ class PocketBgg final : public App {
 
   // While it works, the idle timer waits: a sleep would cut the radio mid-download.
   bool busy() const override {
-    return sync_ == Sync::Waiting || sync_ == Sync::Downloading || sync_ == Sync::Stopping || login_ == Login::Sending;
+    return sync_ == Sync::Waiting || sync_ == Sync::Downloading || sync_ == Sync::Stopping || login_ == Login::Sending ||
+           upload_ == Upload::Sending || upload_ == Upload::Waiting;
   }
 
   // Back from the Wi-Fi screen, which closes by itself once it joins.
   void onWifiClosed() override {
+    if (upload_ == Upload::Joining) {
+      if (network::state() == network::State::Connected) {
+        sendPlay();
+      } else {
+        endUpload(Upload::NoWifi);
+      }
+      return;
+    }
     if (login_ == Login::Joining) {
       if (network::state() == network::State::Connected) {
         sendLogin();
@@ -713,6 +731,11 @@ class PocketBgg final : public App {
     return sync_ == Sync::Joining || sync_ == Sync::Waiting || sync_ == Sync::Downloading || sync_ == Sync::Stopping;
   }
   bool loginRunning() const { return login_ == Login::Joining || login_ == Login::Sending; }
+  bool uploadRunning() const {
+    return upload_ == Upload::Joining || upload_ == Upload::Sending || upload_ == Upload::Waiting;
+  }
+  // The download task does one request at a time, so SYNC, LOG IN and UPLOAD wait for each other.
+  bool netRunning() const { return syncRunning() || loginRunning() || uploadRunning(); }
 
   // The chip's MAC address, as the Wi-Fi passwords are scrambled with.
   static void scrambleKey(uint8_t key[bgg::kScrambleKeyBytes]) { esp_efuse_mac_get_default(key); }
@@ -721,6 +744,8 @@ class PocketBgg final : public App {
   TapResult openUpload() {
     loadSession();
     if (!loginRunning()) login_ = Login::None;
+    if (!uploadRunning()) upload_ = Upload::None;
+    showUpload_ = false;
     view_ = View::Upload;
     return TapResult::RedrawFull;
   }
@@ -748,8 +773,10 @@ class PocketBgg final : public App {
       if (view_ == View::List && needsRefresh_) applyFilter();
       return TapResult::RedrawFull;
     }
-    if (!ui::isInBox(x, y, MARGIN, BUTTON_TOP, INNER_WIDTH, ui::PILL_HEIGHT)) return TapResult::Nothing;
-    if (loginRunning() || syncRunning()) return TapResult::Nothing;
+    if (ui::isInBox(x, y, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) return startUpload();
+    if (!ui::isInBox(x, y, MARGIN, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) return TapResult::Nothing;
+    if (netRunning()) return TapResult::Nothing;
+    showUpload_ = false;
     if (!loggedInAs_.empty()) return logOut();
 
     // The username comes from config.txt, as for a sync. The token isn't needed, so it goes at once.
@@ -901,6 +928,153 @@ class PocketBgg final : public App {
     return "";
   }
 
+  // --- Uploading the queue ---
+  //
+  // Each play is its own POST, with the saved login as cookies and no password. A play leaves
+  // the queue, and the card, only once BGG's answer gives its new play id. A POST is never
+  // retried by itself: if the connection drops after BGG got it, sending it again would log the
+  // play twice, so the player decides.
+  enum class Upload {
+    None,
+    Joining,
+    Sending,
+    Waiting,  // the pause before the next play
+    Done,
+    NeedLogin,   // UPLOAD tapped with no login
+    BadLogin,    // the login on the card couldn't be read
+    Rejected,    // BGG answered, but didn't save the play
+    Failed,
+    Stopped,     // BACK between plays
+    NoWifi,
+    NoClock,
+  };
+
+  TapResult startUpload() {
+    if (netRunning() || queue_.empty()) return TapResult::Nothing;
+    showUpload_ = true;
+    if (loggedInAs_.empty()) {
+      upload_ = Upload::NeedLogin;
+      return TapResult::Redraw;
+    }
+    if (!loadCookie()) {
+      loggedInAs_.clear();
+      upload_ = Upload::BadLogin;
+      return TapResult::Redraw;
+    }
+    uploaded_ = 0;
+    uploadTotal_ = static_cast<int>(queue_.size());
+    if (network::state() == network::State::Connected) {
+      sendPlay();
+      return TapResult::Redraw;
+    }
+    upload_ = Upload::Joining;
+    return TapResult::OpenWifi;
+  }
+
+  // The login from the card, unscrambled, into cookie_ until the upload ends.
+  bool loadCookie() {
+    if (!storage::ready()) return false;
+    size_t size = 0;
+    const storage::Blob blob = storage::loadBlob(bgg::kSessionSave, size);
+    if (!blob) return false;
+    uint8_t key[bgg::kScrambleKeyBytes];
+    scrambleKey(key);
+    return bgg::unpackSession(blob.get(), size, key, cookie_);
+  }
+
+  // The play at the front of the queue.
+  void sendPlay() {
+    if (!wallClock::isSet()) {
+      endUpload(Upload::NoClock);
+      return;
+    }
+    if (queue_.empty()) {
+      endUpload(Upload::Done);
+      return;
+    }
+    playBody_ = bgg::playBody(queue_.front());
+    answer_.clear();
+    received_ = 0;
+    status_ = 0;
+    download::Options options;
+    options.rootCa = bgg::kBggRootCa;
+    options.postBody = playBody_.data();
+    options.postBodySize = playBody_.size();
+    options.contentType = bgg::kJsonType;
+    options.cookie = cookie_.c_str();
+    upload_ = Upload::Sending;
+    if (!download::start(bgg::kPlayUrl, download::Sink{this, keepAnswer, dropAnswer}, options)) endUpload(Upload::Failed);
+  }
+
+  bool checkUpload() {
+    if (download::state() == download::State::Running) return false;
+    status_ = download::httpStatus();
+    uint32_t playId = 0;
+    const bgg::PlayLog& play = queue_.front();
+    if (status_ == 200 && bgg::parsePlayAnswer(answer_.data(), answer_.size(), playId)) {
+      Serial.printf("PocketBGG: play of game %u on %04d-%02d-%02d uploaded, play id %u\n", static_cast<unsigned>(play.gameId),
+                    play.year, play.month, play.day, static_cast<unsigned>(playId));
+      queue_.erase(queue_.begin());
+      saveQueue();
+      uploaded_++;
+      if (queue_.empty()) {
+        endUpload(Upload::Done);
+      } else {
+        upload_ = Upload::Waiting;
+        waitStartMs_ = millis();
+      }
+      return true;
+    }
+    // The start of what came back, to see why. It's BGG's page, never the cookies.
+    Serial.printf("PocketBGG: play of game %u not uploaded, HTTP %d: %.120s\n", static_cast<unsigned>(play.gameId), status_,
+                  answer_.c_str());
+    endUpload(status_ == 0 || status_ >= 500 ? Upload::Failed : Upload::Rejected);
+    return true;
+  }
+
+  void endUpload(Upload result) {
+    network::turnOff();
+    bgg::wipe(cookie_);
+    std::string().swap(playBody_);
+    std::string().swap(answer_);
+    upload_ = result;
+  }
+
+  const char* uploadText(char* out, size_t size) const {
+    switch (upload_) {
+      case Upload::None:
+        return "";
+      case Upload::Joining:
+        return "JOINING WI-FI";
+      case Upload::Sending:
+      case Upload::Waiting:
+        std::snprintf(out, size, "UPLOADING %d OF %d", uploaded_ + 1, uploadTotal_);
+        return out;
+      case Upload::Done:
+        std::snprintf(out, size, "UPLOADED %d %s", uploaded_, uploaded_ == 1 ? "PLAY" : "PLAYS");
+        return out;
+      case Upload::NeedLogin:
+        return "LOG IN FIRST";
+      case Upload::BadLogin:
+        return "SAVED LOGIN UNREADABLE: LOG IN";
+      case Upload::Rejected:
+        std::snprintf(out, size, "NOT SAVED (HTTP %d): LOG IN AGAIN", status_);
+        return out;
+      case Upload::Failed:
+        if (status_ == 0) return "NO ANSWER: CHECK BGG, THEN RETRY";
+        std::snprintf(out, size, "UPLOAD FAILED (HTTP %d)", status_);
+        return out;
+      case Upload::Stopped:
+        std::snprintf(out, size, "STOPPED AFTER %d", uploaded_);
+        return out;
+      case Upload::NoWifi:
+        return "NO WI-FI";
+      case Upload::NoClock:
+        return "CLOCK NOT SET: NOTHING SENT";
+    }
+    return "";
+  }
+
   void drawUpload(uint8_t* frame) const {
     ui::drawTextLeft(frame, Font::Size14, MARGIN, CAPTION_TOP, CAPTION_HEIGHT, "UPLOAD PLAYS");
 
@@ -938,15 +1112,23 @@ class PocketBgg final : public App {
     }
 
     char status[64];
-    drawTextInBox(frame, Font::Size14, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, loginText(status, sizeof(status)));
-    if (loginRunning()) {
-      ui::drawDimmedPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "LOGGING IN");
-    } else if (syncRunning()) {
-      ui::drawDimmedPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, loggedInAs_.empty() ? "LOG IN" : "LOG OUT");
-    } else if (loggedInAs_.empty()) {
-      ui::drawPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "LOG IN", true);
+    const char* shown = showUpload_ ? uploadText(status, sizeof(status)) : loginText(status, sizeof(status));
+    drawTextInBox(frame, Font::Size14, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, shown);
+
+    // LOG IN, the first thing to do, is the strong button until there's a login; then UPLOAD.
+    const char* account = loginRunning() ? "LOGGING IN" : loggedInAs_.empty() ? "LOG IN" : "LOG OUT";
+    if (netRunning()) {
+      ui::drawDimmedPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, account);
     } else {
-      ui::drawPill(frame, MARGIN, BUTTON_TOP, INNER_WIDTH, "LOG OUT", false);
+      ui::drawPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, account, loggedInAs_.empty());
+    }
+    const int uploadLeft = MARGIN + HALF_WIDTH + GAP;
+    if (uploadRunning()) {
+      ui::drawDimmedPill(frame, uploadLeft, BUTTON_TOP, HALF_WIDTH, "UPLOADING");
+    } else if (netRunning() || queue_.empty() || loggedInAs_.empty()) {
+      ui::drawDimmedPill(frame, uploadLeft, BUTTON_TOP, HALF_WIDTH, "UPLOAD");
+    } else {
+      ui::drawPill(frame, uploadLeft, BUTTON_TOP, HALF_WIDTH, "UPLOAD", true);
     }
   }
 
@@ -1070,7 +1252,7 @@ class PocketBgg final : public App {
   // SYNC: the config first, so a missing or broken file never turns the radio on. Then straight
   // to work if Wi-Fi is already up, otherwise the Wi-Fi screen first.
   TapResult startSync() {
-    if (syncRunning() || loginRunning()) return TapResult::Nothing;
+    if (netRunning()) return TapResult::Nothing;
     configError_ = readConfig();
     if (configError_ != bgg::ConfigError::None) {
       sync_ = Sync::ConfigProblem;
@@ -1558,7 +1740,7 @@ class PocketBgg final : public App {
     }
     if (syncRunning()) {
       ui::drawDimmedPill(frame, SYNC_LEFT, BUTTON_TOP, BUTTON_WIDTH, "SYNCING");
-    } else if (loginRunning()) {
+    } else if (netRunning()) {
       ui::drawDimmedPill(frame, SYNC_LEFT, BUTTON_TOP, BUTTON_WIDTH, "SYNC");
     } else {
       ui::drawPill(frame, SYNC_LEFT, BUTTON_TOP, BUTTON_WIDTH, "SYNC", true);
@@ -1827,6 +2009,13 @@ class PocketBgg final : public App {
   std::string loginUser_;   // config.txt's username, for the login being typed
   std::string loginBody_;   // holds the password: wiped when the request ends
   std::vector<char> setCookies_;  // the answer's Set-Cookie values, the download task's until it ends
+  // Uploading: the login's cookies, wiped when it ends, and the play being sent.
+  Upload upload_ = Upload::None;
+  bool showUpload_ = false;  // the status line tells of the upload, not the login
+  std::string cookie_;
+  std::string playBody_;
+  int uploaded_ = 0;
+  int uploadTotal_ = 0;
 };
 
 }  // namespace
