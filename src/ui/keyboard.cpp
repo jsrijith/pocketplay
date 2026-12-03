@@ -168,6 +168,11 @@ void begin(const char* title, const Options& options) {
 
 const char* text() { return typed; }
 
+void wipe() {
+  memset(typed, 0, sizeof(typed));
+  typedLength = 0;
+}
+
 Event onTap(int x, int y) {
   if (x >= MARGIN && x < MARGIN + BACK_WIDTH && y >= BACK_TOP && y < BACK_TOP + BACK_HEIGHT) return Event::Back;
   if (y >= CONTROL_TOP && y < SCREEN_HEIGHT) return tapControlRow(x);

@@ -25,6 +25,9 @@ struct Options {
 void begin(const char* title, const Options& options = Options());
 const char* text();
 
+// Overwrites everything typed, for a password once it has been read.
+void wipe();
+
 Event onTap(int x, int y);
 void draw(uint8_t* frame);
 
