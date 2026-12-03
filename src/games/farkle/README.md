@@ -1,6 +1,6 @@
 # Farkle
 
-The dice game of pushing your luck, for two players passing one Sticky between turns. Roll six dice, set aside the ones that score, then roll the rest for more or bank what you have, before a roll with nothing in it takes the turn's points away. The first to 10,000 wins.
+The dice game of pushing your luck, for two players passing one Sticky between turns, or on two Stickies nearby. Roll six dice, set aside the ones that score, then roll the rest for more or bank what you have, before a roll with nothing in it takes the turn's points away. The first to 10,000 wins.
 
 ## Screenshot
 
@@ -33,13 +33,17 @@ Drawn on a PC by `tools/preview/screenshots.sh`, with the same pixels the panel 
 
 ## Getting around
 
-- **Menu:** `NEW GAME`, or `RESUME` and `NEW GAME` while a game is unfinished, with both scores and whose turn is next. `NEW GAME` then asks before throwing the unfinished game away. Under it is the record: games played, each player's wins, the best single turn and the best winning score. `HOW TO PLAY` has the rules on one page and the scoring, drawn as dice, on the next: `SCORING`, or the Down button, turns to it, and Up turns back.
+- **Menu:** `PLAY NEARBY`, then `NEW GAME`, or `RESUME` and `NEW GAME` while a game is unfinished, with both scores and whose turn is next. `NEW GAME` then asks before throwing the unfinished game away. Under it is the record: games played, each player's wins, the best single turn and the best winning score. `HOW TO PLAY` has the rules on one page and the scoring, drawn as dice, on the next: `SCORING`, or the Down button, turns to it, and Up turns back.
 - **Board:** both scores at the top, the player whose turn it is framed, and `NOT ON BOARD` until a first bank. The line under them shows the turn's points, and what the dice you've chosen add.
 - Tap a die to choose it, and again to let it go. A chosen die is framed. A die that can't score in this roll is greyed and can't be chosen. The line above the buttons says if the chosen dice don't all score, or if the turn is still under 500 for a first bank.
 - `ROLL`, or the Down button, sets the chosen dice aside and rolls the rest. Down also starts the next player's turn, as `PLAYER 2: ROLL` does, and does nothing while `ROLL` is greyed. The dice set aside this turn are shown small under the board, as `KEPT`. `BANK` adds the turn to your score. Each is greyed when it can't be used.
 - When a turn ends, the line under the scores turns black: `PLAYER 1 BANKS 1,450` or `FARKLE! PLAYER 2 LOSES 650`. Pass the Sticky, and the next player taps `PLAYER 2: ROLL`. On the last turn, the line says the score to beat.
 - **Result:** who won, both scores, how the last turn went, and the record. `PLAY AGAIN` or `DONE`.
 - `BACK` in the header goes from the board, result or how to play to the menu, and from the menu to the home page. The game is kept, so you can finish it later.
+
+## Playing nearby
+
+Tap `PLAY NEARBY` on two Stickies near each other. They find each other over the radio, with no Wi-Fi network or setup, and a coin toss picks who rolls first. The scores say `YOU` and `THEM`. Your rolls and choices stay on your Sticky until your turn ends. Then the whole turn arrives on the other Sticky at once, with the dice you finished on, the dice you set aside, and `THEY BANK 750` or `FARKLE!`. While they play, the button reads `THEIR TURN`. When the game ends, both are asked to play again, and whoever didn't take the last turn rolls first. `BACK` leaves the match and tells the other device. A match isn't saved and doesn't go on the record, and your game on this Sticky is kept for later.
 
 ## Saves
 

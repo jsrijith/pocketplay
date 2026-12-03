@@ -6,6 +6,7 @@ Before a release, add what changed under `## Unreleased` at the top, and commit 
 
 ## Unreleased
 
+- **Farkle: `PLAY NEARBY`**, a game against a second Sticky. A coin toss picks who rolls first. Your rolls stay on your Sticky until you bank or Farkle, then the whole turn arrives on the other one, with the dice you ended on. Whoever didn't take the last turn rolls first in the next game. Nearby games don't count in the record, and your game on one Sticky is waiting when you leave.
 - **Knucklebones: `PLAY NEARBY`**, a match against a second Sticky. A coin toss picks who goes first, and whoever didn't place the last die opens the next match. The final board stays up for a moment, saying who won, so both players see the last die land. Nearby matches count in your record, and your own match against the computer is waiting when you leave.
 - **Polyomino Panic: `SC`**, a second chance. A player who can't fit either card taps `SC` for one more card from the deck, shown big, then `DONE` puts it away and play goes on with the same pair. Several players can take one in a round, and a second-chance card never comes up again. The capsule now shows just the round, since second chances shorten the game, which ends when fewer than two cards are left.
 - **Reversi:** the scores under the board are drawn the size of the names, so a two-digit score no longer runs into `COMPUTER`.
