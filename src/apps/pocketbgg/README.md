@@ -1,6 +1,6 @@
 # PocketBGG
 
-Your BoardGameGeek collection, to browse on the device, with each game's cover, plays and the date you last played it. It's kept on the SD card, so it works without Wi-Fi once synced.
+Your BoardGameGeek collection, to browse on the device, with each game's cover, plays and the date you last played it. It's kept on the SD card, so it works without Wi-Fi once synced. If you like, you can also log plays at the table and upload them to BGG later.
 
 ## Screenshot
 
@@ -45,6 +45,16 @@ If `SYNC` doesn't get as far as Wi-Fi, the line above it says what's wrong with 
 - On a game's details, Down shows the next game and Up the one before, in the list's order and through its filter, wrapping from the last game to the first and back: `GAME 12 OF 99` at the top says where you are. `BACK` returns to the list, on the page holding the game you ended on.
 - `BACK` on the list returns to the APPS page.
 
+## Logging plays
+
+This is optional: nothing else changes if you never use it, and the token in `config.txt` isn't used for it.
+
+- `LOG PLAY` on a game's details logs a play of that game. The date starts at today: `<` and `>` step it a day at a time, and `>` stops at today. Below it is everyone you play with most, the 12 people in the most of your plays from the last full sync, in pages that the Up and Down buttons turn. Tap a row to tick `PLAYED`, and tap its right end to tick `WON`, which ticks `PLAYED` too. Any number can win, or nobody. `+ PLAYER` adds someone else by name, and a name already on the list is just ticked. `SAVE` keeps the play on the card, with no Wi-Fi needed: up to 50 plays can wait.
+- `UPLOAD` on a game's details opens the upload screen, which says how many plays are waiting and whether you're logged in to BGG.
+- `LOG IN` asks for your BGG password, with the username from `config.txt`. It joins Wi-Fi and sends the password to boardgamegeek.com only, after checking BGG's certificate, and only once the clock is set. The password isn't kept or logged: BGG sends back a login that lasts 30 days, and only that is kept on the card, scrambled with this Sticky's address, as saved Wi-Fi passwords are. Scrambled isn't encrypted, and a card moved to another Sticky needs a new login. `LOG OUT` forgets it on the device; changing your password on BGG ends it everywhere.
+- `UPLOAD` sends the waiting plays, oldest first, one every two seconds, with `UPLOADING 1 OF 3` on the line above. Each play leaves the card only once BGG has said it's saved. If BGG says no, the line says `NOT SAVED`, and the login has probably run out: `LOG OUT`, `LOG IN` and upload again. If BGG doesn't answer at all, it may have saved the play anyway, so look at your plays on BGG before you upload again, or it could be logged twice.
+- BGG's XML API, which syncing uses, can't log plays, so this sends what BGG's own website sends. If BGG changes its website, uploading may stop working until PocketBGG catches up, but the waiting plays stay on the card.
+
 ## Saves
 
 All in `/.pocketplay/`:
@@ -54,11 +64,14 @@ All in `/.pocketplay/`:
 | `pocketbgg-list` | The collection as it was last synced, and when, with each game's last-played date. It's replaced only once a new sync has fully arrived and been read, so a failed sync keeps the old list. About 200 bytes a game. |
 | `pocketbgg-filter` | The filter's choices and the order, saved on every change. |
 | `pocketbgg-t<game>-<picture>` | One game's cover, 1 bit a pixel, up to 200 by 200: about 4 KB, so under 1 MB for 200 games. The second number is BGG's picture id, so a changed cover is fetched again. |
+| `pocketbgg-regulars` | The 12 people you play with most, from the last sync that read every page of plays. |
+| `pocketbgg-queue` | The plays logged but not yet uploaded, saved as each is logged and as each is uploaded. |
+| `pocketbgg-session` | Your BGG login, after `LOG IN`, scrambled with this Sticky's address. Not your password. `LOG OUT` deletes it. |
 
 Your username and token stay in `/pocketbgg/config.txt`, which PocketBGG only ever reads.
 
 ## Credits
 
-- The collection, plays and covers come from [BoardGameGeek](https://boardgamegeek.com) through its XML API, under BGG's terms for it, and each game's details say `POWERED BY BGG`.
+- The collection, plays and covers come from [BoardGameGeek](https://boardgamegeek.com) through its XML API, under BGG's terms for it, and each game's details say `POWERED BY BGG`. Logging plays uses BGG's website instead, as other play-logging tools do.
 - Covers are decoded with [stb_image](https://github.com/nothings/stb) by Sean Barrett (public domain or MIT, in `third_party/LICENSE-stb.txt`), and dithered with the FreeInk SDK's image tone mapper.
 - The icon is "dices" from [Lucide](https://lucide.dev) (ISC).

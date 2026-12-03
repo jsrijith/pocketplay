@@ -89,7 +89,7 @@ Opened from the grid icon beside the Settings cog.
 | App | What it is |
 |---|---|
 | [**Calculator**](src/apps/calculator/README.md) | A pocket calculator with + − × ÷, percent and backspace, working each step out as you go, as a desk calculator does. |
-| [**PocketBGG**](src/apps/pocketbgg/README.md) | Your BoardGameGeek collection: syncs over Wi-Fi with your own BGG token, then browses offline with each game's cover, plays and last-played date, filtered by status, plays and player count. |
+| [**PocketBGG**](src/apps/pocketbgg/README.md) | Your BoardGameGeek collection: syncs over Wi-Fi with your own BGG token, then browses offline with each game's cover, plays and last-played date, filtered by status, plays and player count. Can also log plays, with who played and who won, to upload to BGG. |
 
 ## Disclaimer
 
@@ -266,12 +266,12 @@ PocketPlay keeps everything it saves in one hidden folder, `/.pocketplay/`. A fe
 | Crown & Crest | `crowncrest.sav` | The current turn |
 | Sensei Duel | `senseiduel.sav` | The cards dealt |
 | Calculator | `calculator.sav` | The calculation on screen |
-| PocketBGG | `pocketbgg-list.bin`, `pocketbgg-filter.sav`, `pocketbgg-t<game>-<picture>.bin` for each cover, `pocketbgg-regulars.bin` and `pocketbgg-queue.bin` | Your synced collection, the filter, the covers, the people you play with most, and the plays logged but not yet uploaded |
+| PocketBGG | `pocketbgg-list.bin`, `pocketbgg-filter.sav`, `pocketbgg-t<game>-<picture>.bin` for each cover, `pocketbgg-regulars.bin`, `pocketbgg-queue.bin` and `pocketbgg-session.bin` | Your synced collection, the filter, the covers, the people you play with most, the plays logged but not yet uploaded, and your BGG login if you log in to upload plays |
 
 **Good to know:**
 
 - To start over, delete `/.pocketplay/`. Every setting, save and remembered network goes, and your own folders stay. PocketPlay makes the folder again at the next boot.
-- The SD card holds private details: your Wi-Fi passwords in `networks.sav`, scrambled but not encrypted, and your BGG token in `/pocketbgg/config.txt`, as plain text. Don't lend out the SD card, and if you lose it, change your Wi-Fi password and make a new BGG token.
+- The SD card holds private details: your Wi-Fi passwords in `networks.sav`, scrambled but not encrypted, your BGG token in `/pocketbgg/config.txt`, as plain text, and, if you log in to upload plays, your BGG login in `pocketbgg-session.bin`, scrambled but not encrypted. Don't lend out the SD card, and if you lose it, change your Wi-Fi password, make a new BGG token, and change your BGG password, which ends that login.
 - PocketPlay only looks for the SD card when it starts or wakes. If you put an SD card in while it's running, sleep the device (hold OK) and wake it again so it sees the SD card.
 
 ## Troubleshooting

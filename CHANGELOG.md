@@ -4,6 +4,10 @@ What's new in each release, written for players. Each release's notes on GitHub 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
+## Unreleased
+
+- **PocketBGG: log plays.** `LOG PLAY` on a game's details records a play: the date, who played from the people you play with most, anyone else by name, and who won, any number or nobody. Plays wait on the SD card, so you can log them at the table with no Wi-Fi. `UPLOAD` sends them to BGG once you've logged in with your BGG password, which is typed once and never kept: only BGG's 30-day login is saved, scrambled. All optional: syncing with your token works as before.
+
 ## 0.13.0
 
 - **Farkle: `PLAY NEARBY`**, a game against a second Sticky. A coin toss picks who rolls first. Your rolls stay on your Sticky until you bank or Farkle, then the whole turn arrives on the other one, with the dice you ended on. Whoever didn't take the last turn rolls first in the next game. Nearby games don't count in the record, and your game on one Sticky is waiting when you leave.
