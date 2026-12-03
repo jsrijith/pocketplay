@@ -94,6 +94,26 @@ void testCards() {
   check(!filled(kGame[0], 1, 0) && !filled(kGame[0], 0, 1) && !filled(kGame[0], -1, 0), "off the shape is empty");
 }
 
+// The DECK sheet: 34 different shapes, repeats only among the smallest, adding up to 40.
+void testDistinct() {
+  int first[kGameCount], count[kGameCount];
+  const int n = distinctShapes(first, count);
+  check(n == 34, "34 different shapes in the game deck");
+  check(n <= 35, "the shapes fit the 5 x 7 sheet");
+  int total = 0;
+  for (int i = 0; i < n; i++) total += count[i];
+  check(total == kGameCount, "the counts add up to the deck");
+  check(first[0] == 0 && count[0] == 3, "three single squares");
+  check(first[1] == 3 && count[1] == 3, "three dominoes");
+  check(first[2] == 6 && count[2] == 2, "two straight threes");
+  check(first[3] == 8 && count[3] == 2, "two bent threes");
+  bool singles = true;
+  for (int i = 4; i < n; i++) singles = singles && count[i] == 1 && first[i] == i + 6;
+  check(singles, "every other shape is one card, in deck order");
+  check(sameShape(kGame[0], kGame[2]) && !sameShape(kGame[3], kGame[6]) && !sameShape(kGame[6], kGame[3]),
+        "shapes compare by their rows");
+}
+
 void testOrders() {
   for (uint32_t seed = 1; seed < 3000; seed++) {
     for (int count : {kStarterCount, kGameCount}) {
@@ -299,6 +319,7 @@ void testSave() {
 
 int main() {
   testCards();
+  testDistinct();
   testOrders();
   testStarter();
   testPlay();

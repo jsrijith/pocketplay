@@ -120,4 +120,31 @@ inline int squares(const Shape& s) {
   return n;
 }
 
+inline bool sameShape(const Shape& a, const Shape& b) {
+  const char* p = a.rows;
+  const char* q = b.rows;
+  while (*p && *p == *q) {
+    p++;
+    q++;
+  }
+  return *p == *q;
+}
+
+// The game deck with repeats counted once, in deck order: first[i] is the first card with each
+// shape and count[i] how many cards have it. Both hold kGameCount. Returns how many shapes.
+inline int distinctShapes(int* first, int* count) {
+  int n = 0;
+  for (int card = 0; card < kGameCount; card++) {
+    int i = 0;
+    while (i < n && !sameShape(kGame[first[i]], kGame[card])) i++;
+    if (i == n) {
+      first[n] = card;
+      count[n] = 0;
+      n++;
+    }
+    count[i]++;
+  }
+  return n;
+}
+
 }  // namespace polyominopanic

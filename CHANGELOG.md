@@ -8,6 +8,7 @@ Before a release, add what changed under `## Unreleased` at the top, and commit 
 
 - **Knucklebones: `PLAY NEARBY`**, a match against a second Sticky. A coin toss picks who goes first, and whoever didn't place the last die opens the next match. The final board stays up for a moment, saying who won, so both players see the last die land. Nearby matches count in your record, and your own match against the computer is waiting when you leave.
 - **Polyomino Panic: `SC`**, a second chance. A player who can't fit either card taps `SC` for one more card from the deck, shown big, then `DONE` puts it away and play goes on with the same pair. Several players can take one in a round, and a second-chance card never comes up again. The capsule now shows just the round, since second chances shorten the game, which ends when fewer than two cards are left.
+- **Polyomino Panic: `DECK`** shows every shape in the 40-card game deck on one screen, with how many cards have each one. To fit it, the buttons during play are now `NEW`, `SC`, `DECK` and `NEXT`.
 
 ## 0.12.0
 

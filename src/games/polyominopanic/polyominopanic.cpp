@@ -56,11 +56,25 @@ static_assert(STARTER_CELL * pp::kMaxHeight + 2 * GAP <= STARTER_HEIGHT, "a star
 static_assert(PAIR_CELL * pp::kMaxWidth + 2 * GAP <= INNER_WIDTH, "a shape is wider than its card");
 static_assert(PAIR_CELL * pp::kMaxHeight + 2 * GAP <= PAIR_HEIGHT, "a shape is taller than its card");
 
+// The DECK sheet: every different shape in the game deck in a 5 x 7 grid of small tiles, with
+// how many cards have it when that's more than one.
+constexpr int SHEET_COLUMNS = 5;
+constexpr int SHEET_ROWS = 7;
+constexpr int SHEET_GAP = 8;
+constexpr int TILE_WIDTH = (INNER_WIDTH - (SHEET_COLUMNS - 1) * SHEET_GAP) / SHEET_COLUMNS;
+constexpr int TILE_HEIGHT = (BUTTON_TOP - GAP - CARD_TOP - (SHEET_ROWS - 1) * SHEET_GAP) / SHEET_ROWS;
+constexpr int TILE_RADIUS = 8;
+constexpr int TILE_CELL = 14;
+constexpr int TILE_SQUARE_GAP = 2;
+
+static_assert(TILE_CELL * pp::kMaxWidth + SHEET_GAP <= TILE_WIDTH, "a shape is wider than its tile");
+static_assert(TILE_CELL * pp::kMaxHeight + SHEET_GAP <= TILE_HEIGHT, "a shape is taller than its tile");
+
 int pairTop(int which) { return CARD_TOP + which * (PAIR_HEIGHT + GAP); }
 
-// The buttons. Starter: SHUFFLE, DEAL (wider), START. Play: NEW GAME, SC, NEXT ROUND (wider), as
-// Bingo Caller's NEW GAME and CALL. A second-chance card has DONE across the row. draw() and
-// onTap() both ask.
+// The buttons. Starter: SHUFFLE, DEAL (wider), START. Play: NEW, SC, DECK, NEXT (wider), short
+// so the four fit one row. A second-chance card has DONE across the row, and the DECK sheet
+// CLOSE. draw() and onTap() both ask.
 struct Box {
   int left;
   int width;
@@ -76,30 +90,35 @@ Box starterBox(int b) {
   return {MARGIN + INNER_WIDTH - SIDE_WIDTH, SIDE_WIDTH};
 }
 
-constexpr int NEW_WIDTH = (INNER_WIDTH - GAP) / 3;
-constexpr int SC_WIDTH = 80;
+constexpr int NEW_WIDTH = 112;
+constexpr int SC_WIDTH = 76;
+constexpr int DECK_WIDTH = 112;
 constexpr Box NEW_BOX = {MARGIN, NEW_WIDTH};
-constexpr Box SC_BOX = {MARGIN + NEW_WIDTH + GAP, SC_WIDTH};
-constexpr Box NEXT_BOX = {SC_BOX.left + SC_WIDTH + GAP, MARGIN + INNER_WIDTH - (SC_BOX.left + SC_WIDTH + GAP)};
-constexpr Box DONE_BOX = {MARGIN, INNER_WIDTH};
+constexpr Box SC_BOX = {NEW_BOX.left + NEW_WIDTH + GAP, SC_WIDTH};
+constexpr Box DECK_BOX = {SC_BOX.left + SC_WIDTH + GAP, DECK_WIDTH};
+constexpr Box NEXT_BOX = {DECK_BOX.left + DECK_WIDTH + GAP, MARGIN + INNER_WIDTH - (DECK_BOX.left + DECK_WIDTH + GAP)};
+constexpr Box WIDE_BOX = {MARGIN, INNER_WIDTH};  // DONE, and the sheet's CLOSE
 
 bool onBox(int x, int y, Box box) { return ui::isInBox(x, y, box.left, BUTTON_TOP, box.width, ui::PILL_HEIGHT); }
 
-// A card outline with its shape centred inside, every square solid black.
-void drawCard(uint8_t* frame, int left, int top, int width, int height, int cell, int card, bool starter) {
-  drawRoundRectOutline(frame, left, top, width, height, CARD_RADIUS, ui::RULE);
-  if (card < 0) return;
-  const pp::Shape& shape = starter ? pp::kStarter[card] : pp::kGame[card];
+// A shape centred in a box, every square solid black, with white between squares.
+void drawShape(uint8_t* frame, const pp::Shape& shape, int left, int top, int width, int height, int cell, int gap) {
   const int w = pp::width(shape), h = pp::height(shape);
   const int x0 = left + (width - w * cell) / 2;
   const int y0 = top + (height - h * cell) / 2;
   for (int y = 0; y < h; y++) {
     for (int x = 0; x < w; x++) {
       if (!pp::filled(shape, x, y)) continue;
-      fillRect(frame, x0 + x * cell + SQUARE_GAP / 2, y0 + y * cell + SQUARE_GAP / 2, cell - SQUARE_GAP,
-               cell - SQUARE_GAP, true);
+      fillRect(frame, x0 + x * cell + gap / 2, y0 + y * cell + gap / 2, cell - gap, cell - gap, true);
     }
   }
+}
+
+// A card outline with its shape centred inside.
+void drawCard(uint8_t* frame, int left, int top, int width, int height, int cell, int card, bool starter) {
+  drawRoundRectOutline(frame, left, top, width, height, CARD_RADIUS, ui::RULE);
+  if (card < 0) return;
+  drawShape(frame, starter ? pp::kStarter[card] : pp::kGame[card], left, top, width, height, cell, SQUARE_GAP);
 }
 
 uint32_t seed() {
@@ -125,6 +144,7 @@ class PolyominoPanic final : public Game {
       persist();
     }
     newArmed_ = false;
+    sheet_ = false;
   }
 
   TapResult onTap(int x, int y) override {
@@ -132,6 +152,7 @@ class PolyominoPanic final : public Game {
       newArmed_ = false;
       return TapResult::Leave;
     }
+    if (sheet_) return onBox(x, y, WIDE_BOX) ? closeSheet() : TapResult::Nothing;
     if (state_.phase == pp::Phase::Starter) {
       if (onBox(x, y, starterBox(SHUFFLE))) return apply(pp::shuffleStarter(state_, seed()));
       if (onBox(x, y, starterBox(DEAL))) return apply(pp::deal(state_));
@@ -139,8 +160,13 @@ class PolyominoPanic final : public Game {
       return TapResult::Nothing;
     }
     // A second-chance card on show waits for DONE.
-    if (state_.chance) return onBox(x, y, DONE_BOX) ? apply(pp::done(state_)) : TapResult::Nothing;
+    if (state_.chance) return onBox(x, y, WIDE_BOX) ? apply(pp::done(state_)) : TapResult::Nothing;
     if (onBox(x, y, NEXT_BOX)) return nextRound();
+    if (onBox(x, y, DECK_BOX)) {
+      newArmed_ = false;
+      sheet_ = true;
+      return TapResult::Redraw;
+    }
     if (onBox(x, y, SC_BOX)) {
       const pp::Change change = pp::secondChance(state_);
       if (change == pp::Change::None) return disarm();
@@ -162,6 +188,7 @@ class PolyominoPanic final : public Game {
   // Down deals, plays the next round or puts a second-chance card away, for playing without
   // looking.
   TapResult onDownPressed() override {
+    if (sheet_) return closeSheet();
     if (state_.phase == pp::Phase::Starter) return apply(pp::deal(state_));
     if (state_.chance) return apply(pp::done(state_));
     return nextRound();
@@ -169,6 +196,10 @@ class PolyominoPanic final : public Game {
 
   void draw(uint8_t* frame) override {
     ui::drawBand(frame, name(), nullptr, true);
+    if (sheet_) {
+      drawSheet(frame);
+      return;
+    }
     drawStatus(frame);
     if (state_.phase == pp::Phase::Starter) {
       drawStarter(frame);
@@ -183,6 +214,12 @@ class PolyominoPanic final : public Game {
   void retrySave() override { persist(); }
 
  private:
+  // The sheet is only a view, never saved, so closing it changes nothing in the game.
+  TapResult closeSheet() {
+    sheet_ = false;
+    return TapResult::Redraw;
+  }
+
   TapResult nextRound() {
     const pp::Change change = pp::nextRound(state_);
     if (change == pp::Change::None) return disarm();
@@ -265,20 +302,47 @@ class PolyominoPanic final : public Game {
     }
     drawTextInBox(frame, Font::Size20, MARGIN, LEFT_TOP, INNER_WIDTH, LEFT_HEIGHT, left);
 
-    ui::drawPill(frame, NEW_BOX.left, BUTTON_TOP, NEW_BOX.width, newArmed_ ? "SURE?" : "NEW GAME", false);
+    ui::drawPill(frame, NEW_BOX.left, BUTTON_TOP, NEW_BOX.width, newArmed_ ? "SURE?" : "NEW", false);
     if (pp::over(state_)) {
       ui::drawDimmedPill(frame, SC_BOX.left, BUTTON_TOP, SC_BOX.width, "SC");
-      ui::drawDimmedPill(frame, NEXT_BOX.left, BUTTON_TOP, NEXT_BOX.width, "NEXT ROUND");
     } else {
       ui::drawPill(frame, SC_BOX.left, BUTTON_TOP, SC_BOX.width, "SC", false);
-      ui::drawPill(frame, NEXT_BOX.left, BUTTON_TOP, NEXT_BOX.width, "NEXT ROUND", true);
+    }
+    ui::drawPill(frame, DECK_BOX.left, BUTTON_TOP, DECK_BOX.width, "DECK", false);
+    if (pp::over(state_)) {
+      ui::drawDimmedPill(frame, NEXT_BOX.left, BUTTON_TOP, NEXT_BOX.width, "NEXT");
+    } else {
+      ui::drawPill(frame, NEXT_BOX.left, BUTTON_TOP, NEXT_BOX.width, "NEXT", true);
     }
   }
 
   // The second-chance card alone, big, for the player who drew it.
   void drawChance(uint8_t* frame) const {
     drawCard(frame, MARGIN, CARD_TOP, INNER_WIDTH, CHANCE_HEIGHT, CHANCE_CELL, pp::chanceCard(state_), false);
-    ui::drawPill(frame, DONE_BOX.left, BUTTON_TOP, DONE_BOX.width, "DONE", true);
+    ui::drawPill(frame, WIDE_BOX.left, BUTTON_TOP, WIDE_BOX.width, "DONE", true);
+  }
+
+  // Every different shape in the game deck, each once, with its count when it repeats.
+  void drawSheet(uint8_t* frame) const {
+    char title[24];
+    std::snprintf(title, sizeof(title), "ALL %d CARDS", pp::kGameCount);
+    drawRectOutline(frame, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, 2);
+    drawTextInBox(frame, Font::Size20, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, title);
+
+    int first[pp::kGameCount], count[pp::kGameCount];
+    const int n = pp::distinctShapes(first, count);
+    for (int i = 0; i < n && i < SHEET_COLUMNS * SHEET_ROWS; i++) {
+      const int left = MARGIN + (i % SHEET_COLUMNS) * (TILE_WIDTH + SHEET_GAP);
+      const int top = CARD_TOP + (i / SHEET_COLUMNS) * (TILE_HEIGHT + SHEET_GAP);
+      drawRoundRectOutline(frame, left, top, TILE_WIDTH, TILE_HEIGHT, TILE_RADIUS, 2);
+      drawShape(frame, pp::kGame[first[i]], left, top, TILE_WIDTH, TILE_HEIGHT, TILE_CELL, TILE_SQUARE_GAP);
+      if (count[i] > 1) {
+        char times[8];
+        std::snprintf(times, sizeof(times), "x%d", count[i]);
+        drawText(frame, Font::Size14, left + TILE_WIDTH - 8, top + TILE_HEIGHT - 8, times, Align::Right);
+      }
+    }
+    ui::drawPill(frame, WIDE_BOX.left, BUTTON_TOP, WIDE_BOX.width, "CLOSE", true);
   }
 
   // ---- Saves ----
@@ -317,6 +381,7 @@ class PolyominoPanic final : public Game {
   bool loaded_ = false;
   bool fresh_ = true;
   bool newArmed_ = false;
+  bool sheet_ = false;  // the DECK sheet is on show
   bool saveFailed_ = false;
 };
 
