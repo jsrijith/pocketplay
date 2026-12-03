@@ -8,8 +8,8 @@
 
 #include "pocketbgg_list.h"
 
-// The player's logged plays, from /xmlapi2/plays, read for each game's last-played date. No
-// screen, card or network, so it's tested off the device.
+// The player's logged plays, from /xmlapi2/plays, read for each game's last-played date and for
+// who plays most often. No screen, card or network, so it's tested off the device.
 namespace pocketbgg {
 
 constexpr int kPlaysPerPage = 100;  // BGG's page size for plays
@@ -23,6 +23,11 @@ struct PlaysPage {
     uint32_t date;  // YYYYMMDD
   };
   std::vector<Play> plays;  // as BGG lists them, newest first; plays with no date are left out
+  struct Player {
+    std::string name;      // as toAscii() gives it
+    std::string username;  // their BGG account, or empty
+  };
+  std::vector<Player> players;  // everyone in every play on the page, in order, repeats and all
   std::string error;        // BGG's message, for BgError
 };
 

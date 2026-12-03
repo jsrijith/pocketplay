@@ -2,6 +2,7 @@
 
 #include <unordered_map>
 
+#include "pocketbgg_collection.h"
 #include "pocketbgg_xml.h"
 
 namespace pocketbgg {
@@ -55,6 +56,18 @@ PlaysResult parsePlaysPage(const char* data, size_t size, PlaysPage& out) {
     const std::string item = xml::openingTag(text, playAfter, stop, "item");
     const long gameId = xml::attributeNumber(item, "objectid", 0);
     if (date != 0 && gameId > 0) page.plays.push_back({static_cast<uint32_t>(gameId), date});
+    size_t playerAt = playAfter;
+    while (true) {
+      size_t playerAfter = 0;
+      const std::string player = xml::openingTag(text, playerAt, stop, "player", &playerAfter);
+      if (player.empty()) break;
+      std::string name;
+      std::string username;
+      xml::attribute(player, "name", name);
+      xml::attribute(player, "username", username);
+      page.players.push_back({toAscii(name.data(), name.size()), toAscii(username.data(), username.size())});
+      playerAt = playerAfter;
+    }
     at = stop + 7;
   }
   out = std::move(page);
