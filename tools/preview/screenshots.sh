@@ -19,6 +19,7 @@ python3 -I "$HERE/screenshot_data.py" "$WORK/data"
 DATA="$WORK/data"
 
 SHOTS=(
+  "akari akariGame tap:129,197 tap:203,271 tap:277,345 tap:55,419 tap:55,419"
   "authoritytracker authorityTrackerGame tap:240,372 tap:240,372 tap:84,692 tap:392,628"
   "bingocaller bingoCallerGame tap:240,204 tap:318,758 tap:318,758 tap:318,758 tap:318,758 tap:318,758 tap:318,758 tap:318,758"
   "checkers checkersGame tap:240,620 tap:156,425 tap:212,369 update tap:268,425 tap:324,369 update tap:100,481"

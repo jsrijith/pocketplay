@@ -17,6 +17,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 
 | Folder | Game | From | Worth reading for |
 |---|---|---|---|
+| [`akari/`](akari/) | Akari | davozola's CrossPlay fork | UNDO without a copy of the board: a tap steps a square round three marks, so two more taps take it back |
 | [`authoritytracker/`](authoritytracker/) | Authority Tracker | Original | The smallest original game: two scores and their buttons |
 | [`bingocaller/`](bingocaller/) | Bingo Caller | Original | A random draw with no repeats, and a board of what's been called |
 | [`checkers/`](checkers/) | Checkers | CrossPlay | A board drawn from either side, for a match between two devices where both sides move |
