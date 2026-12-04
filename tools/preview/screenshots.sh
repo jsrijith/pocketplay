@@ -56,6 +56,7 @@ SHOTS=(
   "secretkeeper secretKeeperGame tap:240,753 tap:240,400 tap:240,758 tap:240,400 tap:240,758 tap:240,400 tap:240,758 tap:240,400 tap:240,758 tap:240,400"
   "senseiduel senseiDuelGame tap:240,758 tap:124,768 tap:124,640"
   "seabattle seaBattleGame tap:240,690 tap:400,758 tap:221,325 tap:221,325 update tap:295,251 tap:295,251 update tap:147,399 tap:147,399 update tap:258,362"
+  "slitherlink slitherlinkGame tap:203,160 tap:425,160 tap:55,234 tap:129,234 tap:277,234 tap:351,234 tap:203,308 tap:277,308 tap:351,308 tap:55,382 tap:129,382 tap:277,382 tap:351,456 tap:277,530 tap:425,530 tap:351,604 tap:166,197 tap:240,197 tap:388,197 tap:462,197"
   "solitaire solitaireGame tap:166,428"
   "sudoku sudokuGame tap:218,604 update tap:342,752 tap:342,752"
   "suguru suguruGame tap:153,297"

@@ -54,6 +54,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`shikaku/`](shikaku/) | Shikaku | davozola's CrossPlay fork | A rectangle made from two tapped corners, and UNDO by replaying a log of changes onto a base board |
 | [`queens/`](queens/) | Queens | touch-licorice-apps | Puzzle banks in six sizes, and hints |
 | [`sokoban/`](sokoban/) | Sokoban | touch-licorice-apps | Swipes (`Game::onSwipe`), level packs and a best per level |
+| [`slitherlink/`](slitherlink/) | Slitherlink | davozola's CrossPlay fork | Taps on the edges between dots, found from the nearest side of the square under the finger in the same geometry that draws them (`slitherlink_layout.h`) |
 | [`solitaire/`](solitaire/) | Solitaire | CrossPlay | A game drawn in landscape |
 | [`sudoku/`](sudoku/) | Sudoku | CrossPlay | Puzzles made between taps (`Game::update`), with pencil marks |
 | [`suguru/`](suguru/) | Suguru | touch-licorice-apps | Outlined regions on a grid, in four banks |
