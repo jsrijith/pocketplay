@@ -57,14 +57,14 @@ int buttonLeft(int b) {
   return left;
 }
 
-// The source's three pages of how to play, with PocketPlay's swipe and UNDO in the third.
+// The source's three pages of how to play, with PocketPlay's grey for a right rectangle in the third.
 constexpr const char* RULES_TEXT[] = {
     "CUT THE WHOLE GRID INTO RECTANGLES. EACH RECTANGLE HOLDS EXACTLY ONE NUMBER, AND THAT NUMBER IS HOW MANY "
     "SQUARES IT COVERS.",
     "A 6 CAN BE 1 BY 6, 2 BY 3, 3 BY 2 OR 6 BY 1. A 5 OR A 7 CAN ONLY BE A STRAIGHT STRIP. NO SQUARE IS LEFT OVER "
     "AND NO TWO RECTANGLES OVERLAP.",
-    "TAP ONE CORNER OF A RECTANGLE, THEN THE OPPOSITE CORNER, OR SWIPE FROM ONE TO THE OTHER. TAP A RECTANGLE TO "
-    "TAKE IT AWAY. A RIGHT ONE TURNS GREY. BEGIN WITH NUMBERS IN CORNERS AND WITH THE BIG ONES: THEY HAVE THE FEWEST "
+    "TAP ONE CORNER OF A RECTANGLE, THEN THE OPPOSITE CORNER. TAP A RECTANGLE TO TAKE IT "
+    "AWAY. A RIGHT ONE TURNS GREY. BEGIN WITH NUMBERS IN CORNERS AND WITH THE BIG ONES: THEY HAVE THE FEWEST "
     "PLACES TO FIT.",
 };
 
@@ -137,13 +137,6 @@ class Shikaku final : public Game {
     return apply(sk::tapCell(state_, sk::cellAt(layout(), x, y)));
   }
 
-  // A finger drawn from one corner to the other. Both ends must be on the board.
-  TapResult onSwipe(int fromX, int fromY, int toX, int toY) override {
-    if (state_.view != sk::View::Board) return TapResult::Nothing;
-    const sk::Layout l = layout();
-    return apply(sk::swipe(state_, sk::cellAt(l, fromX, fromY), sk::cellAt(l, toX, toY)));
-  }
-
   // The previous and next board, as Hashi's.
   TapResult onUpPressed() override { return state_.view == sk::View::Board ? apply(sk::stepPuzzle(state_, -1)) : TapResult::Nothing; }
   TapResult onDownPressed() override { return state_.view == sk::View::Board ? apply(sk::stepPuzzle(state_, 1)) : TapResult::Nothing; }
@@ -183,7 +176,7 @@ class Shikaku final : public Game {
 
     const char* message = won                      ? "SOLVED! NEXT FOR ANOTHER."
                           : sk::hasAnchor(state_) ? "NOW TAP THE OPPOSITE CORNER."
-                                                  : "TAP TWO CORNERS, OR SWIPE ACROSS.";
+                                                  : "TAP TWO CORNERS OF A RECTANGLE.";
     drawTextInBox(frame, Font::Size14, MARGIN, MESSAGE_TOP, INNER_WIDTH, MESSAGE_HEIGHT, message);
 
     for (int k = 0; k < BUTTONS; k++) {

@@ -1,7 +1,6 @@
 #pragma once
 
-// Where Shikaku's board sits on the 480 x 800 portrait screen, and which cell a tap or a swipe's
-// end lands on. One geometry for the drawing and the taps, with no screen code, so the taps can
+// Where Shikaku's board sits on the 480 x 800 portrait screen, and which cell a tap lands on. One geometry for the drawing and the taps, with no screen code, so the taps can
 // be tested off the device.
 namespace shikaku {
 

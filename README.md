@@ -33,7 +33,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 | [**Nonograms**](src/games/nonogram/README.md) | Picture logic puzzles, filling cells to match the row and column clues, 600 of them in four sizes, with X marks, undo and half-done puzzles kept. |
 | [**Kakuro**](src/games/kakuro/README.md) | Cross sums, filling digits so every run adds up to its clue with none repeated, 600 puzzles in three levels, with the ways to make each run shown and hints. |
 | [**Hashi**](src/games/hashi/README.md) | Join the islands with bridges so each carries its number, none cross and all are joined, 600 puzzles in three levels, with undo. |
-| [**Shikaku**](src/games/shikaku/README.md) | Cut the grid into rectangles, each holding one number that is its area. Tap two corners or swipe across, 90 boards in three sizes, with undo. |
+| [**Shikaku**](src/games/shikaku/README.md) | Cut the grid into rectangles, each holding one number that is its area. Tap two corners, 90 boards in three sizes, with undo. |
 | [**Lights Out**](src/games/lightsout/README.md) | A 5x5 board where each tap switches a square and its neighbours. Switch them all off, in as few presses as the target, with hint and undo. |
 | [**Minesweeper**](src/games/minesweeper/README.md) | Eight by ten with ten mines. Tap to dig, hold to flag, and the first dig is always safe. |
 | [**Sokoban**](src/games/sokoban/README.md) | Push every box onto a goal, in 385 levels from five classic packs. Swipe or tap beside the player to move, with undo and your best per level. |

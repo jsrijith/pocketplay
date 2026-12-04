@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shikaku: every board has one solution, played through the rules and saved, as the source's test
-# does; then taps, swipes, UNDO, the sizes, the cells under a tap and save packing, on the PC
+# does; then taps, UNDO, the sizes, the cells under a tap and save packing, on the PC
 # without a panel.
 set -euo pipefail
 cd "$(dirname "$0")"

@@ -25,7 +25,6 @@ Drawn on a PC by `tools/preview/screenshots.sh`, with the same pixels the panel 
 ## Getting around
 
 - Tap one corner of a rectangle, which gets corner brackets, then the opposite corner. Tapping the same square twice makes a 1 by 1.
-- Or swipe from one corner to the other.
 - A new rectangle takes away any it lands on. Tap a rectangle to take it away.
 - A rectangle that holds one number and is that size turns grey, so what's left to cut stands out white.
 - `UNDO` lets a waiting corner go first, then takes back the last change. `RESTART` clears the board.

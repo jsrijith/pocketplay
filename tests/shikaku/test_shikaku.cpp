@@ -1,7 +1,7 @@
 // Shikaku with no panel. The first part is the source's (davozola's CrossPlay fork,
 // host-tests/logic/test_logic.cpp): every board is solved again, must have exactly one solution,
 // and that solution, played through the rules, must read as solved and survive a save. The rest is
-// PocketPlay's: taps and swipes, UNDO, RESTART, NEXT and the sizes, the cells under a tap, and the
+// PocketPlay's: taps, UNDO, RESTART, NEXT and the sizes, the cells under a tap, and the
 // save refusing what it shouldn't load.
 #include <cstdio>
 #include <cstring>
@@ -86,18 +86,17 @@ void checkTaps() {
   check(undo(*s) == Change::Move && s->board.count == 1, "UNDO puts it back");
   check(undo(*s) == Change::Move && s->board.count == 0 && !canUndo(*s), "and takes the first away");
 
-  // A swipe makes the rectangle two taps would, even starting on one already there.
-  check(swipe(*s, cell(*s, 2, 2), cell(*s, 0, 0)) == Change::Move && s->board.count == 1, "a swipe draws one");
+  // A second corner landing on a rectangle replaces it.
+  tapCell(*s, cell(*s, 2, 2));
+  tapCell(*s, cell(*s, 0, 0));
   const Shikaku::Rect q = s->board.rects[0];
-  check(q.x == 0 && q.y == 0 && q.w == 3 && q.h == 3, "from either corner");
-  check(swipe(*s, cell(*s, 1, 1), cell(*s, 3, 1)) == Change::Move && s->board.count == 1, "over one replaces it");
-  check(s->board.rects[0].x == 1 && s->board.rects[0].w == 3 && s->board.rects[0].h == 1, "with the new one");
-  check(swipe(*s, -1, cell(*s, 0, 0)) == Change::None, "a swipe from off the board changes nothing");
-  tapCell(*s, cell(*s, 5, 5));
-  swipe(*s, cell(*s, 0, 4), cell(*s, 0, 5));
-  check(!hasAnchor(*s), "a swipe lets a waiting corner go");
-  check(undo(*s) == Change::Move && undo(*s) == Change::Move && s->board.count == 1 && s->board.rects[0].w == 3,
-        "UNDO goes back one swipe at a time");
+  check(s->board.count == 1 && q.x == 0 && q.y == 0 && q.w == 3 && q.h == 3, "corners in either order");
+  check(tapCell(*s, cell(*s, 3, 1)) == Change::View && tapCell(*s, cell(*s, 1, 1)) == Change::Move, "over one");
+  check(s->board.count == 1 && s->board.rects[0].x == 1 && s->board.rects[0].w == 3 && s->board.rects[0].h == 1,
+        "replaces it with the new one");
+  check(tapCell(*s, cell(*s, 0, 6)) == Change::None, "a cell past the board changes nothing");
+  check(undo(*s) == Change::Move && s->board.count == 1 && s->board.rects[0].w == 3 && s->board.rects[0].h == 3,
+        "UNDO brings back the one replaced");
   check(restart(*s) == Change::NewPuzzle && s->board.count == 0 && !canUndo(*s), "RESTART clears the board");
 
   // Played to the end through taps: solved, marked, and then the board refuses taps.
@@ -109,7 +108,7 @@ void checkTaps() {
   }
   check(last == Change::Solved && isSolved(*s) && isDone(*s, 0, 0), "the last rectangle solves and marks it");
   check(doneCount(*s, 0) == 1 && doneCount(*s, 1) == 0, "one solved, in its size");
-  check(tapCell(*s, cell(*s, 0, 0)) == Change::None && swipe(*s, 0, 1) == Change::None, "a solved board refuses taps");
+  check(tapCell(*s, cell(*s, 0, 0)) == Change::None, "a solved board refuses taps");
   check(undo(*s) == Change::Move && !isSolved(*s), "UNDO takes the last one back");
   delete s;
 }
@@ -118,10 +117,18 @@ void checkUndoPastTheLog() {
   auto s = new State;
   loadPuzzle(*s);
   // More changes than the log holds: the oldest go into the base, and UNDO still steps back.
-  for (int k = 0; k < kLogMax + 50; k++) swipe(*s, cell(*s, k % 6, 0), cell(*s, k % 6, 1));
+  for (int k = 0; k < kLogMax + 50; k++) {
+    if (s->board.count == 0) {
+      tapCell(*s, cell(*s, 0, 0));
+      tapCell(*s, cell(*s, 0, 1));
+    } else {
+      tapCell(*s, cell(*s, 0, 0));  // takes it away again
+    }
+  }
   check(s->logCount == kLogMax, "the log stops at its size");
   Shikaku before = s->board;
-  swipe(*s, cell(*s, 0, 3), cell(*s, 5, 3));
+  tapCell(*s, cell(*s, 0, 3));
+  tapCell(*s, cell(*s, 5, 3));
   undo(*s);
   check(s->board.count == before.count && std::memcmp(s->board.rects, before.rects, before.count * sizeof(Shikaku::Rect)) == 0,
         "UNDO past a full log is right");
@@ -130,7 +137,7 @@ void checkUndoPastTheLog() {
     undo(*s);
     undone++;
   }
-  check(undone == kLogMax - 1 && s->board.count > 0, "only what the log holds can be undone");
+  check(undone == kLogMax - 1, "only what the log holds can be undone");
   delete s;
 }
 
@@ -173,8 +180,10 @@ void checkSave() {
   s->done[0][0] = 0x05;
   s->done[2][3] = 0x20;  // board 29
   loadPuzzle(*s);
-  swipe(*s, cell(*s, 0, 0), cell(*s, 1, 2));
-  swipe(*s, cell(*s, 4, 4), cell(*s, 7, 4));
+  tapCell(*s, cell(*s, 0, 0));
+  tapCell(*s, cell(*s, 1, 2));
+  tapCell(*s, cell(*s, 4, 4));
+  tapCell(*s, cell(*s, 7, 4));
   tapCell(*s, cell(*s, 6, 6));  // a waiting corner isn't kept
   uint8_t data[SAVE_MAX];
   const size_t size = pack(*s, data);

@@ -35,7 +35,7 @@ SHOTS=(
   "islandmaps islandMapsGame"
   "karubatiles karubaTilesGame tap:300,758 tap:300,758 tap:300,758 tap:300,758 tap:300,758 tap:300,758 tap:300,758"
   "kakuro kakuroGame tap:182,758 tap:182,758 tap:182,758 tap:276,336"
-  "shikaku shikakuGame tap:55,197 tap:55,271 tap:129,197 tap:351,271 swipe:425,197,425,345 tap:55,345 tap:55,567 tap:203,345 tap:277,419 tap:351,419 tap:351,567"
+  "shikaku shikakuGame tap:55,197 tap:55,271 tap:129,197 tap:351,271 tap:425,197 tap:425,345 tap:55,345 tap:55,567 tap:203,345 tap:277,419 tap:351,419 tap:351,567"
   "hashi hashiGame tap:112,272 tap:240,272 tap:432,272 tap:432,272 tap:192,320 tap:192,320 tap:112,400 tap:112,400 tap:320,320 tap:320,320 tap:432,400"
   "hearts heartsGame tap:200,438 tap:38,400 tap:94,400 tap:150,400 tap:734,28 update update update"
   "knucklebones knucklebonesGame tap:240,620 tap:164,570 update tap:240,570 update tap:164,570 update"

@@ -48,7 +48,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`secretkeeper/`](secretkeeper/) | Secret Keeper | CrossPlay (Insider) | A clock that repaints only when its 15 or 5-second step moves (`Game::update`), kept awake by `Game::busy` |
 | [`senseiduel/`](senseiduel/) | Sensei Duel | Original | Half the screen drawn upside down for a player across the table (`getPixel()` and a scratch frame) |
 | [`seabattle/`](seabattle/) | Sea Battle | CrossPlay | A setup step over the link, where each side sends its fleet in turn |
-| [`shikaku/`](shikaku/) | Shikaku | davozola's CrossPlay fork | Swipes and two-tap corners making the same move, and UNDO by replaying a log of changes onto a base board |
+| [`shikaku/`](shikaku/) | Shikaku | davozola's CrossPlay fork | A rectangle made from two tapped corners, and UNDO by replaying a log of changes onto a base board |
 | [`queens/`](queens/) | Queens | touch-licorice-apps | Puzzle banks in six sizes, and hints |
 | [`sokoban/`](sokoban/) | Sokoban | touch-licorice-apps | Swipes (`Game::onSwipe`), level packs and a best per level |
 | [`solitaire/`](solitaire/) | Solitaire | CrossPlay | A game drawn in landscape |

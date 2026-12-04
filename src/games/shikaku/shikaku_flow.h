@@ -5,7 +5,7 @@
 #include "shikaku_bank.h"
 #include "shikaku_rules.h"
 
-// What each tap and swipe does to Shikaku, with no screen or card, so it can be tested off the
+// What each tap does to Shikaku, with no screen or card, so it can be tested off the
 // device: the board, the MORE page and how to play, your place and solved boards in every size.
 namespace shikaku {
 
@@ -113,15 +113,6 @@ inline Change tapCell(State& s, int cell) {
     return made(s, a);
   }
   const Action a{static_cast<uint8_t>(s.board.anchorY * w + s.board.anchorX), static_cast<uint8_t>(cell)};
-  play(s.board, a);
-  return made(s, a);
-}
-
-// A finger drawn from one corner to the other: the rectangle between, as two taps would make it,
-// even where it starts on a rectangle already there. A corner tapped before is let go.
-inline Change swipe(State& s, int from, int to) {
-  if (s.view != View::Board || isSolved(s) || !onBoard(s, from) || !onBoard(s, to)) return Change::None;
-  const Action a{static_cast<uint8_t>(from), static_cast<uint8_t>(to)};
   play(s.board, a);
   return made(s, a);
 }
