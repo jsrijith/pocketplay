@@ -21,6 +21,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`bingocaller/`](bingocaller/) | Bingo Caller | Original | A random draw with no repeats, and a board of what's been called |
 | [`checkers/`](checkers/) | Checkers | CrossPlay | A board drawn from either side, for a match between two devices where both sides move |
 | [`chesspuzzles/`](chesspuzzles/) | Chess Puzzles | touch-licorice-apps | Built-in puzzle banks and a chess board you play a line out on |
+| [`codebreaker/`](codebreaker/) | Code Breaker | davozola's CrossPlay fork | Save, record and tap geometry kept apart from the screen, with a record that loads only if each mode's numbers could have happened |
 | [`connectfour/`](connectfour/) | Connect Four | CrossPlay | A computer opponent that searches seven moves ahead between taps |
 | [`connections/`](connections/) | Connections | CrossPlay | A download parsed as it arrives, and a layout tested on every board |
 | [`crowncrest/`](crowncrest/) | Crown & Crest | Original | Fair dice: rejection sampling, checked over 600,000 rolls in the tests |

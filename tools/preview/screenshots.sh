@@ -23,6 +23,7 @@ SHOTS=(
   "bingocaller bingoCallerGame tap:240,204 tap:318,758 tap:318,758 tap:318,758 tap:318,758 tap:318,758 tap:318,758 tap:318,758"
   "checkers checkersGame tap:240,620 tap:156,425 tap:212,369 update tap:268,425 tap:324,369 update tap:100,481"
   "chesspuzzles chessPuzzlesGame"
+  "codebreaker codeBreakerGame tap:240,618 tap:50,690 tap:126,690 tap:202,690 tap:278,690 tap:356,758 tap:278,690 tap:278,690 tap:50,690 tap:202,690 tap:356,758 tap:354,690 tap:430,690 tap:354,690 tap:430,690 tap:356,758 tap:278,690 tap:202,690"
   "connectfour connectFourGame tap:240,686 tap:242,340 update tap:306,340 update tap:178,340 update"
   "connections connectionsGame tap:150,160 tap:297,218 tap:182,218 tap:67,333 tap:182,563 tap:395,758 tap:297,448 tap:182,448"
   "crowncrest crownCrestGame tap:400,756"
