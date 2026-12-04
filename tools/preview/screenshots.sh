@@ -40,6 +40,7 @@ SHOTS=(
   "hearts heartsGame tap:200,438 tap:38,400 tap:94,400 tap:150,400 tap:734,28 update update update"
   "knucklebones knucklebonesGame tap:240,620 tap:164,570 update tap:240,570 update tap:164,570 update"
   "lastpiece lastPieceGame tap:81,248"
+  "knightstour knightsTourGame tap:410,758 tap:240,139 tap:55,197 tap:203,271 tap:351,197 tap:425,345 tap:351,493 tap:203,567 tap:55,493 tap:129,345 tap:203,493 tap:55,567 tap:129,419 tap:277,345 tap:351,567 tap:425,419 tap:277,493 tap:425,567 tap:351,419 tap:203,345 tap:55,419 tap:129,567 tap:150,758"
   "lightsout lightsOutGame tap:158,354 tap:326,522"
   "minesudoku mineSudokuGame tap:240,758 press:98,192 hold:98,192 release press:145,192 hold:145,192 release press:427,192 hold:427,192 release press:239,239 hold:239,239 release press:333,239 hold:333,239 release press:380,239 hold:380,239 release press:51,286 hold:51,286 release press:192,286 hold:192,286 release press:286,286 hold:286,286 release press:239,333 hold:239,333 release press:286,333 hold:286,333 release press:380,333 hold:380,333 release press:98,380 hold:98,380 release press:333,380 hold:333,380 release press:427,380 hold:427,380 release tap:51,192 tap:192,192 tap:239,192 tap:286,192 tap:380,192 tap:98,239 tap:192,239 tap:286,239"
   "minesweeper minesweeperGame tap:240,686 tap:240,400"

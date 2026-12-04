@@ -6,6 +6,7 @@ Before a release, add what changed under `## Unreleased` at the top, and commit 
 
 ## Unreleased
 
+- **Knight's Tour:** a new puzzle, from touch-licorice-apps. Move a chess knight so it visits every square of a 6x6 or 8x8 board exactly once. Tap a square to place it, then a ringed square to jump; each visited square shows its move number. `HINT` frames the jump Warnsdorff's rule suggests, `UNDO` steps back even when the knight is stuck, and `MORE` keeps your best and your complete tours for each size. Saved after every move.
 - **Shikaku:** a new logic puzzle, from davozola's CrossPlay fork. Cut the grid into rectangles, so each holds exactly one number and that number is its area. Tap two corners of a rectangle, and tap a rectangle to take it away. A rectangle that's right turns grey. There are 90 boards in 6x6, 8x8 and 10x10, each with one solution, laid out as Hashi is: `UNDO`, `RESTART`, `NEXT` and `MORE`, Up and Down for the previous and next board, and a tick on each board you've solved. The board is saved after every change.
 
 ## 0.14.0
