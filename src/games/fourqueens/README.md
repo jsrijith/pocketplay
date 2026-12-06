@@ -19,7 +19,7 @@ Drawn on a PC by `tools/preview/screenshots.sh`, with the same pixels the panel 
 ## Getting around
 
 - **Menu:** each side's wins and the draws, the last game's final board, `PLAY` and `HOW TO PLAY`. While a game is unfinished, it shows `RESUME` and `NEW GAME` instead of `PLAY`.
-- **Board:** tap one of your queens to pick it up, framed, and dots show where it can slide. Tap a dot to move, another of your queens to pick that one instead, the same queen to put it down, or anywhere else on the board to let go. The last move is marked with a ring where the queen came from and corner marks where it went, so the player handed the Sticky can see it.
+- **Board:** tap one of your queens to pick it up, framed, then tap the square it should slide to. Nothing marks where it can go: that's for you to see. Tap another of your queens to pick that one instead, the same queen to put it down, or a square it can't reach to let go. The last move is marked with a ring where the queen came from and corner marks where it went, so the player handed the Sticky can see it.
 - Under the board, the status says whose move it is, and a line below gives the move number, or warns when the position on the board has already been seen twice.
 - **Before the first move,** `SWAP` lets the other colour start, and the next game keeps that choice. After it, the same button is `UNDO`, which takes back moves one at a time, as far as the start. `NEW GAME` asks first, with `KEEP PLAYING` to go back.
 - **When a game ends,** the winning four are framed and the status says who won or that it's a draw. `PLAY AGAIN` starts the next game and `DONE` goes to the menu.

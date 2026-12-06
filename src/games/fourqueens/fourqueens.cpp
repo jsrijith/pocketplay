@@ -26,7 +26,8 @@ constexpr const char* TITLE = "FOUR QUEENS";
 constexpr const char* GAME_FILE = "fourqueens";
 constexpr const char* RECORD_FILE = "fourqueens-record";
 
-constexpr int DOT_RADIUS = 9;
+// The ring left where the last move started.
+constexpr int RING_RADIUS = 11;
 
 // The menu's small board, and how to play's.
 constexpr int MINI = 34;
@@ -115,7 +116,7 @@ const char* colourName(uint8_t colour) { return colour == fq::kWhite ? "WHITE" :
 
 const char* const LESSON_TITLES[] = {"MOVING", "WINNING", "DRAWS"};
 const char* const LESSONS[] = {
-    "TAP ONE OF YOUR QUEENS, THEN A DOT. IT SLIDES ANY DISTANCE ALONG A ROW, COLUMN OR DIAGONAL, BUT NEVER "
+    "TAP ONE OF YOUR QUEENS, THEN WHERE IT GOES. IT SLIDES ANY DISTANCE ALONG A ROW, COLUMN OR DIAGONAL, BUT NEVER "
     "JUMPS OR TAKES.",
     "FOUR OF YOUR QUEENS SIDE BY SIDE IN A ROW, A COLUMN OR A DIAGONAL WINS AT ONCE.",
     "THE SAME POSITION A THIRD TIME, WITH THE SAME PLAYER TO MOVE, IS A DRAW. SO IS REACHING 200 MOVES.",
@@ -191,10 +192,7 @@ class FourQueens final : public Game {
   // move counts too, so SWAP's choice is kept.
   bool inProgress() const { return started_ && !fq::over(game_); }
 
-  void clearPick() {
-    picked_ = -1;
-    targetCount_ = 0;
-  }
+  void clearPick() { picked_ = -1; }
 
   // --- Taps ---
 
@@ -291,7 +289,6 @@ class FourQueens final : public Game {
         return TapResult::Redraw;
       }
       picked_ = square;
-      targetCount_ = fq::slideTargets(board, square, targets_);
       return TapResult::Redraw;
     }
     if (picked_ >= 0) {
@@ -457,16 +454,15 @@ class FourQueens final : public Game {
         if (square >= 0) squareFrame(frame, squareLeft(square), squareTop(square), CELL);
       }
     } else if (picked_ >= 0) {
+      // Only the queen in hand is marked, not where it can go: working that out is
+      // the game. A tap on a square it can't reach lets go of it.
       squareFrame(frame, squareLeft(picked_), squareTop(picked_), CELL);
-      for (int i = 0; i < targetCount_; ++i) {
-        disc(frame, squareLeft(targets_[i]) + CELL / 2, squareTop(targets_[i]) + CELL / 2, DOT_RADIUS, true);
-      }
     } else {
       // The last move, for the player who was just handed the device: a ring where the
       // queen came from and brackets where it went.
       fq::Move last{};
       if (fq::lastMove(game_, last)) {
-        drawRing(frame, squareLeft(last.from) + CELL / 2, squareTop(last.from) + CELL / 2, DOT_RADIUS + 2, 2, true);
+        drawRing(frame, squareLeft(last.from) + CELL / 2, squareTop(last.from) + CELL / 2, RING_RADIUS, 2, true);
         brackets(frame, squareLeft(last.to), squareTop(last.to), CELL, 16, 3);
       }
     }
@@ -602,10 +598,8 @@ class FourQueens final : public Game {
   bool gameFailed_ = false;
   bool recordFailed_ = false;
 
-  // The queen in hand and where it can go, from the rules' own list.
+  // The queen in hand, or -1.
   int picked_ = -1;
-  uint8_t targets_[fq::kMaxTargets] = {};
-  int targetCount_ = 0;
 };
 
 FourQueens instance;
