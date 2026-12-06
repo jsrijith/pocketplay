@@ -28,6 +28,7 @@
 #include "pocketbgg_insights.h"
 #include "pocketbgg_insights_screen.h"
 #include "pocketbgg_plays.h"
+#include "pocketbgg_queue.h"
 #include "pocketbgg_list.h"
 #include "pocketbgg_logplay.h"
 #include "pocketbgg_logsave.h"
@@ -49,7 +50,8 @@ namespace {
 // large, the year, plays and status, players and time, and the date last played; Up and Down
 // step through the games. LOG PLAY on the details opens a screen to log a play of that game:
 // the date, then the regulars and anyone added, each with a PLAYED and a WON box. UPLOAD beside
-// it opens the screen for the BGG login, and later for sending the plays.
+// it opens the screen for the BGG login, and later for sending the plays. VIEW there lists the
+// plays waiting, where one can be chosen to EDIT, on the LOG PLAY screen, or DELETE.
 constexpr int MARGIN = 16;
 constexpr int GAP = 12;
 constexpr int INNER_WIDTH = SCREEN_WIDTH - 2 * MARGIN;
@@ -136,6 +138,9 @@ constexpr int DATE_BUTTON = 64;          // the width of < and >
 constexpr int WON_COLUMN = 72;           // a row's right end: its WON box, and where a tap marks a win
 constexpr int PLAYED_COLUMN = 88;        // the PLAYED box's column, left of WON
 constexpr int HALF_WIDTH = (INNER_WIDTH - GAP) / 2;
+// VIEW, under the upload screen's "3 PLAYS WAITING", opens the list of them.
+constexpr int VIEW_WIDTH = 160;
+constexpr int VIEW_LEFT = (SCREEN_WIDTH - VIEW_WIDTH) / 2;
 constexpr size_t MAX_CANDIDATES = 2 * bgg::kMaxPlayers;  // the regulars and anyone added
 
 // BGG's login answer sets about eight cookies, some twice to delete old copies: a few hundred
@@ -191,6 +196,7 @@ class PocketBgg final : public App {
     if (view_ == View::Upload) return tapUpload(x, y);
     if (view_ == View::Password) return tapPassword(x, y);
     if (view_ == View::Insights) return tapInsights(x, y);
+    if (view_ == View::Queue) return tapQueue(x, y);
     if (ui::isOnBack(x, y)) {
       if (view_ == View::Details) {
         // Back to the page holding the game shown last, which Up and Down may have moved on
@@ -278,6 +284,9 @@ class PocketBgg final : public App {
         break;
       case View::Upload:
         drawUpload(frame);
+        break;
+      case View::Queue:
+        drawQueue(frame);
         break;
       case View::PlayerName:
       case View::Password:
@@ -388,7 +397,7 @@ class PocketBgg final : public App {
   int firstRow() const { return pages_[page_]; }
   int endRow() const { return page_ + 1 < pageCount() ? pages_[page_ + 1] : static_cast<int>(visible_.size()); }
 
-  enum class View { List, Details, Filters, LogPlay, PlayerName, Upload, Password, Insights };
+  enum class View { List, Details, Filters, LogPlay, PlayerName, Upload, Password, Insights, Queue };
   enum class Phase { Collection, Plays, Covers };
 
   // A new collection, shown through the filter.
@@ -423,6 +432,7 @@ class PocketBgg final : public App {
 
   // LOG PLAY on a game's details: today's date, and the regulars from the last sync, none ticked.
   TapResult openLog(const bgg::Game& game) {
+    editing_ = -1;
     logGameId_ = game.id;
     logGameName_ = game.name;
     setToday();
@@ -659,8 +669,14 @@ class PocketBgg final : public App {
   }
 
   // BACK, or after SAVE: to the game's details, or the list if a sync has replaced it meanwhile.
+  // An edit goes back to the plays waiting.
   TapResult leaveLog() {
     candidates_.clear();
+    if (editing_ >= 0) {
+      editing_ = -1;
+      view_ = View::Queue;
+      return TapResult::RedrawFull;
+    }
     view_ = selected_ >= 0 ? View::Details : View::List;
     if (view_ == View::List && needsRefresh_) applyFilter();
     return TapResult::RedrawFull;
@@ -672,7 +688,7 @@ class PocketBgg final : public App {
       logMessage_ = playingCount() == 0 ? "TICK WHO PLAYED FIRST" : "AT MOST 12 PLAYERS";
       return TapResult::Redraw;
     }
-    if (queue_.size() >= bgg::kMaxQueued) {
+    if (editing_ < 0 && queue_.size() >= bgg::kMaxQueued) {
       logMessage_ = "50 PLAYS WAITING ALREADY: UPLOAD FIRST";
       return TapResult::Redraw;
     }
@@ -687,6 +703,17 @@ class PocketBgg final : public App {
     if (!bgg::validPlay(play)) {
       logMessage_ = "THIS PLAY CAN'T BE SAVED";
       return TapResult::Redraw;
+    }
+    if (editing_ >= 0) {
+      // An upload can't have started meanwhile: it starts only from the upload screen.
+      if (!bgg::replaceQueued(queue_, static_cast<size_t>(editing_), play)) {
+        logMessage_ = "THIS PLAY CAN'T BE SAVED";
+        return TapResult::Redraw;
+      }
+      saveQueue();
+      Serial.printf("PocketBGG: waiting play %d edited: %04d-%02d-%02d, %u players\n", editing_ + 1, logYear_, logMonth_, logDay_,
+                    static_cast<unsigned>(play.players.size()));
+      return leaveLog();
     }
     queue_.push_back(std::move(play));
     saveQueue();
@@ -735,7 +762,7 @@ class PocketBgg final : public App {
 
   void drawLog(uint8_t* frame) const {
     const LogLayout layout = logLayout();
-    ui::drawTextLeft(frame, Font::Size14, MARGIN, CAPTION_TOP, CAPTION_HEIGHT, "LOG A PLAY");
+    ui::drawTextLeft(frame, Font::Size14, MARGIN, CAPTION_TOP, CAPTION_HEIGHT, editing_ >= 0 ? "EDIT A PLAY" : "LOG A PLAY");
     if (logPageCount() > 1) {
       char page[24];
       std::snprintf(page, sizeof(page), "PAGE %d OF %d", logPage_ + 1, logPageCount());
@@ -895,6 +922,7 @@ class PocketBgg final : public App {
       if (view_ == View::List && needsRefresh_) applyFilter();
       return TapResult::RedrawFull;
     }
+    if (ui::isInBox(x, y, VIEW_LEFT, viewPillTop(), VIEW_WIDTH, ui::PILL_HEIGHT)) return openQueue();
     if (ui::isInBox(x, y, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) return startUpload();
     if (!ui::isInBox(x, y, MARGIN, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) return TapResult::Nothing;
     if (netRunning()) return TapResult::Nothing;
@@ -1142,6 +1170,7 @@ class PocketBgg final : public App {
                     play.year, play.month, play.day, static_cast<unsigned>(playId));
       queue_.erase(queue_.begin());
       saveQueue();
+      queueSelected_ = -1;  // the rows moved up, so a choice made before would now be another play
       uploaded_++;
       if (queue_.empty()) {
         endUpload(Upload::Done);
@@ -1205,13 +1234,15 @@ class PocketBgg final : public App {
     ui::drawTextLeft(frame, Font::Size14, MARGIN, CAPTION_TOP, CAPTION_HEIGHT, "UPLOAD PLAYS");
 
     char text[160];
+    waitingText(text, sizeof(text));
+    drawWrapped(frame, Font::Size30, MARGIN, LIST_TOP + GAP, INNER_WIDTH, text, Align::Center);
+    int top = viewPillTop();
     if (queue_.empty()) {
-      std::snprintf(text, sizeof(text), "NO PLAYS WAITING");
+      ui::drawDimmedPill(frame, VIEW_LEFT, top, VIEW_WIDTH, "VIEW");
     } else {
-      std::snprintf(text, sizeof(text), "%u %s WAITING", static_cast<unsigned>(queue_.size()), queue_.size() == 1 ? "PLAY" : "PLAYS");
+      ui::drawPill(frame, VIEW_LEFT, top, VIEW_WIDTH, "VIEW", false);
     }
-    int top = LIST_TOP + GAP;
-    top += drawWrapped(frame, Font::Size30, MARGIN, top, INNER_WIDTH, text, Align::Center) + 2 * GAP;
+    top += ui::PILL_HEIGHT + 2 * GAP;
     fillRect(frame, MARGIN, top, INNER_WIDTH, ui::HAIRLINE, true);
     top += 2 * GAP;
 
@@ -1259,6 +1290,179 @@ class PocketBgg final : public App {
       ui::drawDimmedPill(frame, uploadLeft, BUTTON_TOP, HALF_WIDTH, "UPLOAD");
     } else {
       ui::drawPill(frame, uploadLeft, BUTTON_TOP, HALF_WIDTH, "UPLOAD", true);
+    }
+  }
+
+  // The upload screen's headline, "3 PLAYS WAITING", and the VIEW pill under it. Drawing and
+  // tapping both ask viewPillTop(), so they can't drift apart.
+  void waitingText(char* out, size_t size) const {
+    if (queue_.empty()) {
+      std::snprintf(out, size, "NO PLAYS WAITING");
+    } else {
+      std::snprintf(out, size, "%u %s WAITING", static_cast<unsigned>(queue_.size()), queue_.size() == 1 ? "PLAY" : "PLAYS");
+    }
+  }
+  int viewPillTop() const {
+    char text[48];
+    waitingText(text, sizeof(text));
+    return LIST_TOP + GAP + wrappedHeight(Font::Size30, INNER_WIDTH, text) + GAP;
+  }
+
+  // --- The plays waiting ---
+
+  // VIEW: every waiting play, oldest first as they upload, a row each with the game and a line
+  // of the date and who played. Tap one to choose it, then EDIT or DELETE.
+  TapResult openQueue() {
+    if (queue_.empty()) return TapResult::Nothing;
+    queuePage_ = 0;
+    queueSelected_ = -1;
+    deleteArmed_ = false;
+    view_ = View::Queue;
+    return TapResult::RedrawFull;
+  }
+
+  // The game's name from the collection, or its BGG id if a sync has taken it out since.
+  std::string queuedGameName(uint32_t gameId) const {
+    for (const bgg::Game& g : games_) {
+      if (g.id == gameId) return g.name;
+    }
+    char text[32];
+    std::snprintf(text, sizeof(text), "BGG GAME %u", static_cast<unsigned>(gameId));
+    return text;
+  }
+
+  // Each row's height and the first row of each page, measured afresh: an upload takes plays out
+  // while the list is open, and 50 rows measure in no time.
+  struct QueueLayout {
+    std::vector<int> heights;
+    std::vector<int> pages;
+  };
+  QueueLayout queueLayout() const {
+    QueueLayout layout;
+    for (const bgg::PlayLog& play : queue_) {
+      const std::string name = queuedGameName(play.gameId);
+      const std::string summary = bgg::playSummary(play);
+      layout.heights.push_back(ROW_PAD_TOP + wrappedHeight(NAME_FONT, NAME_WIDTH, name.c_str()) +
+                               wrappedHeight(META_FONT, NAME_WIDTH, summary.c_str()) + ROW_PAD_BOTTOM);
+    }
+    layout.pages = bgg::paginate(layout.heights, LIST_ROOM, ui::ROW_GAP);
+    return layout;
+  }
+  int queuePageEnd(const QueueLayout& layout, int page) const {
+    return page + 1 < static_cast<int>(layout.pages.size()) ? layout.pages[page + 1] : static_cast<int>(queue_.size());
+  }
+  // The page shown, kept in range as plays leave.
+  int shownQueuePage(const QueueLayout& layout) const {
+    return std::min(queuePage_, static_cast<int>(layout.pages.size()) - 1);
+  }
+  bool canChangeQueue() const { return !uploadRunning() && queueSelected_ >= 0 && queueSelected_ < static_cast<int>(queue_.size()); }
+
+  // DELETE asks first, as LOG OUT does: DELETE? until the next tap, which deletes only if it's
+  // there again.
+  TapResult tapQueue(int x, int y) {
+    const bool armed = deleteArmed_;
+    deleteArmed_ = false;
+    const TapResult result = tapQueueScreen(x, y, armed);
+    return armed && !deleteArmed_ && result == TapResult::Nothing ? TapResult::Redraw : result;
+  }
+
+  TapResult tapQueueScreen(int x, int y, bool deleteArmed) {
+    if (ui::isOnBack(x, y)) {
+      view_ = View::Upload;
+      return TapResult::RedrawFull;
+    }
+    if (ui::isInBox(x, y, MARGIN, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) {
+      if (!canChangeQueue()) return TapResult::Nothing;
+      return openEdit(queueSelected_);
+    }
+    if (ui::isInBox(x, y, MARGIN + HALF_WIDTH + GAP, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) {
+      if (!canChangeQueue()) return TapResult::Nothing;
+      if (!deleteArmed) {
+        deleteArmed_ = true;
+        return TapResult::Redraw;
+      }
+      const bgg::PlayLog gone = queue_[queueSelected_];
+      if (!bgg::removeQueued(queue_, static_cast<size_t>(queueSelected_))) return TapResult::Nothing;
+      saveQueue();
+      Serial.printf("PocketBGG: waiting play %d deleted (game %u on %04d-%02d-%02d)\n", queueSelected_ + 1,
+                    static_cast<unsigned>(gone.gameId), gone.year, gone.month, gone.day);
+      queueSelected_ = -1;
+      return TapResult::Redraw;
+    }
+    const QueueLayout layout = queueLayout();
+    if (queue_.empty()) return TapResult::Nothing;
+    const int page = shownQueuePage(layout);
+    int top = LIST_TOP;
+    for (int row = layout.pages[page]; row < queuePageEnd(layout, page); row++) {
+      if (ui::isInBox(x, y, MARGIN, top, INNER_WIDTH, layout.heights[row])) {
+        if (row == queueSelected_) return TapResult::Nothing;
+        queueSelected_ = row;
+        return TapResult::Redraw;
+      }
+      top += layout.heights[row] + ui::ROW_GAP;
+    }
+    return TapResult::Nothing;
+  }
+
+  // EDIT: the LOG PLAY screen, filled in with the play. SAVE puts it back in its place.
+  TapResult openEdit(int index) {
+    const bgg::PlayLog& play = queue_[index];
+    editing_ = index;
+    logGameId_ = play.gameId;
+    logGameName_ = queuedGameName(play.gameId);
+    setToday();
+    logYear_ = play.year;
+    logMonth_ = play.month;
+    logDay_ = play.day;
+    candidates_.clear();
+    for (const bgg::EditCandidate& c : bgg::editCandidates(loadRegulars(), play)) {
+      candidates_.push_back(Candidate{c.name, c.username, c.playing, c.won});
+    }
+    logPage_ = 0;
+    logMessage_ = nullptr;
+    view_ = View::LogPlay;
+    return TapResult::RedrawFull;
+  }
+
+  void drawQueue(uint8_t* frame) const {
+    const QueueLayout layout = queueLayout();
+    ui::drawTextLeft(frame, Font::Size14, MARGIN, CAPTION_TOP, CAPTION_HEIGHT, "PLAYS WAITING");
+    if (queue_.empty()) {
+      const char* text = "NO PLAYS WAITING.";
+      const int height = wrappedHeight(Font::Size20, INNER_WIDTH, text);
+      drawWrapped(frame, Font::Size20, MARGIN, LIST_TOP + (LIST_ROOM - height) / 2, INNER_WIDTH, text, Align::Center);
+    } else {
+      const int page = shownQueuePage(layout);
+      char caption[24];
+      std::snprintf(caption, sizeof(caption), "PAGE %d OF %u", page + 1, static_cast<unsigned>(layout.pages.size()));
+      const int width = textWidth(Font::Size14, caption);
+      ui::drawTextLeft(frame, Font::Size14, MARGIN + INNER_WIDTH - width, CAPTION_TOP, CAPTION_HEIGHT, caption);
+      int top = LIST_TOP;
+      for (int row = layout.pages[page]; row < queuePageEnd(layout, page); row++) {
+        const bgg::PlayLog& play = queue_[row];
+        // The chosen play is framed, never filled: the selection changes with every tap.
+        drawRectOutline(frame, MARGIN, top, INNER_WIDTH, layout.heights[row], row == queueSelected_ ? ui::FRAME : ui::HAIRLINE);
+        const std::string name = queuedGameName(play.gameId);
+        const std::string summary = bgg::playSummary(play);
+        const int nameHeight = drawWrapped(frame, NAME_FONT, MARGIN + ROW_INSET, top + ROW_PAD_TOP, NAME_WIDTH, name.c_str());
+        drawWrapped(frame, META_FONT, MARGIN + ROW_INSET, top + ROW_PAD_TOP + nameHeight, NAME_WIDTH, summary.c_str());
+        top += layout.heights[row] + ui::ROW_GAP;
+      }
+    }
+
+    const char* status = deleteArmed_                ? "TAP AGAIN TO DELETE"
+                         : uploadRunning()           ? "UPLOADING: PLAYS CAN'T CHANGE NOW"
+                         : queue_.empty()            ? ""
+                         : queueSelected_ < 0        ? "TAP A PLAY TO CHOOSE IT"
+                                                     : "* MARKS WHO WON";
+    drawTextInBox(frame, Font::Size14, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, status);
+    const int deleteLeft = MARGIN + HALF_WIDTH + GAP;
+    if (canChangeQueue()) {
+      ui::drawPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, "EDIT", false);
+      ui::drawPill(frame, deleteLeft, BUTTON_TOP, HALF_WIDTH, deleteArmed_ ? "DELETE?" : "DELETE", deleteArmed_);
+    } else {
+      ui::drawDimmedPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, "EDIT");
+      ui::drawDimmedPill(frame, deleteLeft, BUTTON_TOP, HALF_WIDTH, "DELETE");
     }
   }
 
@@ -1911,6 +2115,14 @@ class PocketBgg final : public App {
 
   TapResult step(int by) {
     if (view_ == View::List) return turnPage(by);
+    if (view_ == View::Queue) {
+      const QueueLayout layout = queueLayout();
+      const int next = bgg::stepRow(shownQueuePage(layout), by, static_cast<int>(layout.pages.size()));
+      if (queue_.empty() || next < 0) return TapResult::Nothing;
+      queuePage_ = next;
+      deleteArmed_ = false;
+      return TapResult::Redraw;
+    }
     if (view_ == View::Insights) {
       const int next = bgg::stepRow(insightsPage_, by, bgg::kInsightsPages);
       if (next < 0) return TapResult::Nothing;
@@ -2145,6 +2357,11 @@ class PocketBgg final : public App {
   // Logging a play: the plays waiting to upload, and the screen's state while it's open.
   std::vector<bgg::PlayLog> queue_;
   bool queueSaveFailed_ = false;
+  // The PLAYS WAITING list, and the play LOG PLAY is editing, or -1 for a new one.
+  int queuePage_ = 0;
+  int queueSelected_ = -1;
+  bool deleteArmed_ = false;
+  int editing_ = -1;
   std::vector<Candidate> candidates_;
   uint32_t logGameId_ = 0;
   std::string logGameName_;  // a copy, as a sync may replace games_ meanwhile
