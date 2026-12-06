@@ -857,6 +857,7 @@ class PocketBgg final : public App {
     if (!loginRunning()) login_ = Login::None;
     if (!uploadRunning()) upload_ = Upload::None;
     showUpload_ = false;
+    logOutArmed_ = false;
     view_ = View::Upload;
     return TapResult::RedrawFull;
   }
@@ -878,7 +879,17 @@ class PocketBgg final : public App {
     bgg::wipe(cookie);
   }
 
+  // LOG OUT asks first: the first tap turns it into LOG OUT?, and only a second tap there logs
+  // out, as a login lost by mistake needs the password typed again. Any other tap takes the
+  // question back, and is redrawn even if it does nothing else.
   TapResult tapUpload(int x, int y) {
+    const bool armed = logOutArmed_;
+    logOutArmed_ = false;
+    const TapResult result = tapUploadScreen(x, y, armed);
+    return armed && !logOutArmed_ && result == TapResult::Nothing ? TapResult::Redraw : result;
+  }
+
+  TapResult tapUploadScreen(int x, int y, bool logOutArmed) {
     if (ui::isOnBack(x, y)) {
       view_ = selected_ >= 0 ? View::Details : View::List;
       if (view_ == View::List && needsRefresh_) applyFilter();
@@ -888,7 +899,11 @@ class PocketBgg final : public App {
     if (!ui::isInBox(x, y, MARGIN, BUTTON_TOP, HALF_WIDTH, ui::PILL_HEIGHT)) return TapResult::Nothing;
     if (netRunning()) return TapResult::Nothing;
     showUpload_ = false;
-    if (!loggedInAs_.empty()) return logOut();
+    if (!loggedInAs_.empty()) {
+      if (logOutArmed) return logOut();
+      logOutArmed_ = true;
+      return TapResult::Redraw;
+    }
 
     // The username comes from config.txt, as for a sync. The token isn't needed, so it goes at once.
     configError_ = readConfig();
@@ -1223,15 +1238,19 @@ class PocketBgg final : public App {
     }
 
     char status[64];
-    const char* shown = showUpload_ ? uploadText(status, sizeof(status)) : loginText(status, sizeof(status));
-    drawTextInBox(frame, Font::Size14, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, shown);
+    const char* shown = logOutArmed_ ? "TAP AGAIN TO LOG OUT"
+                        : showUpload_ ? uploadText(status, sizeof(status))
+                                      : loginText(status, sizeof(status));
+    const Font statusFont = textWidth(Font::Size14, shown) <= INNER_WIDTH ? Font::Size14 : Font::Size10;
+    drawTextInBox(frame, statusFont, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, shown);
 
     // LOG IN, the first thing to do, is the strong button until there's a login; then UPLOAD.
-    const char* account = loginRunning() ? "LOGGING IN" : loggedInAs_.empty() ? "LOG IN" : "LOG OUT";
+    // Asking LOG OUT? fills the pill, so the second tap is plainly a different thing.
+    const char* account = loginRunning() ? "LOGGING IN" : loggedInAs_.empty() ? "LOG IN" : logOutArmed_ ? "LOG OUT?" : "LOG OUT";
     if (netRunning()) {
       ui::drawDimmedPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, account);
     } else {
-      ui::drawPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, account, loggedInAs_.empty());
+      ui::drawPill(frame, MARGIN, BUTTON_TOP, HALF_WIDTH, account, loggedInAs_.empty() || logOutArmed_);
     }
     const int uploadLeft = MARGIN + HALF_WIDTH + GAP;
     if (uploadRunning()) {
@@ -2138,6 +2157,7 @@ class PocketBgg final : public App {
   const char* logMessage_ = nullptr;  // why SAVE didn't, until the next tap
   // The BGG login: whose it is, read from the card, and a login under way.
   Login login_ = Login::None;
+  bool logOutArmed_ = false;  // LOG OUT was tapped once, and shows LOG OUT? until the next tap
   std::string loggedInAs_;  // empty when not logged in
   std::string loginUser_;   // config.txt's username, for the login being typed
   std::string loginBody_;   // holds the password: wiped when the request ends

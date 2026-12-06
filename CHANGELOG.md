@@ -7,6 +7,7 @@ Before a release, add what changed under `## Unreleased` at the top, and commit 
 ## Unreleased
 
 - **PocketBGG: `STATS`**, a look at what you've played, a year at a time or all time. `TOTALS` has your plays, games, games new to you, days played, players and H-index, how many of your owned games you played, and plays by month. `GAMES` has your 10 most played, and `PEOPLE` who you play with most, plays by player count and by day of the week. It's worked out on the device from every play a sync reads, so sync once for it to fill in.
+- **PocketBGG:** `LOG OUT` on the upload screen asks first. One tap turns it into `LOG OUT?`, and only a second tap there logs out, so a stray tap no longer means typing your BGG password again.
 
 ## 0.15.0
 
