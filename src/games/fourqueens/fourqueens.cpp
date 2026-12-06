@@ -1,5 +1,5 @@
-// Four Queens: two players on one device, each with six queens on a 5x5 board, racing
-// to line up four. Tap a queen, then where it goes.
+// Four Queens: two players on one device, or on two devices nearby, each with six queens
+// on a 5x5 board, racing to line up four. Tap a queen, then where it goes.
 #include "fourqueens.h"
 
 #include <Arduino.h>
@@ -9,12 +9,16 @@
 #include <initializer_list>
 
 #include "core/graphics.h"
+#include "core/link/match.h"
+#include "core/link/name.h"
 #include "core/storage.h"
 #include "core/text.h"
 #include "fourqueens_icon.h"
 #include "fourqueens_layout.h"
+#include "fourqueens_link.h"
 #include "fourqueens_rules.h"
 #include "fourqueens_save.h"
+#include "ui/link/link_screens.h"
 #include "ui/ui.h"
 
 namespace {
@@ -123,7 +127,7 @@ const char* const LESSONS[] = {
 };
 constexpr int LESSON_COUNT = sizeof(LESSONS) / sizeof(LESSONS[0]);
 
-class FourQueens final : public Game {
+class FourQueens final : public Game, public linkplay::MatchHost {
  public:
   const char* name() const override { return TITLE; }
   const uint8_t* icon() const override { return fourqueensIcon::ICON; }
@@ -138,10 +142,16 @@ class FourQueens final : public Game {
     }
     screen_ = Screen::Menu;
     confirming_ = false;
+    notice_ = nullptr;
     clearPick();
   }
 
   TapResult onTap(int x, int y) override {
+    if (match_.ownsScreen()) return tapMatchScreen(x, y);
+    if (match_.active() && ui::isOnBack(x, y)) {
+      match_.leave();  // tells them, and onLinkEnded() goes back to the menu
+      return TapResult::RedrawFull;
+    }
     if (ui::isOnBack(x, y)) {
       if (screen_ == Screen::Menu) return TapResult::Leave;
       screen_ = Screen::Menu;
@@ -164,7 +174,19 @@ class FourQueens final : public Game {
   TapResult onUpPressed() override { return stepHowTo(-1); }
   TapResult onDownPressed() override { return stepHowTo(1); }
 
+  bool update() override {
+    if (match_.active()) return match_.update(millis());
+    return false;
+  }
+
+  // Looking for a player, or a match going on.
+  bool busy() const override { return match_.keepAwake(); }
+
   void draw(uint8_t* frame) override {
+    if (match_.ownsScreen()) {
+      linkui::draw(frame, match_, TITLE, matchHeadline());
+      return;
+    }
     switch (screen_) {
       case Screen::Menu:
         drawMenu(frame);
@@ -176,6 +198,8 @@ class FourQueens final : public Game {
         drawBoard(frame);
         break;
     }
+    // So the finished board is held on screen from when it was drawn.
+    if (match_.active()) match_.notePainted(millis());
   }
 
   bool saveFailed() const override { return gameFailed_ || recordFailed_; }
@@ -183,6 +207,52 @@ class FourQueens final : public Game {
   void retrySave() override {
     if (gameFailed_) persist();
     if (recordFailed_) saveRecord();
+  }
+
+  // --- linkplay::MatchHost ---
+
+  // Both devices set up the board: there's nothing to deal, so the opening is the same
+  // on both, and whoever moves first plays white (see nextColour()).
+  void onMatchStart(bool goesFirst) override {
+    mine_ = fq::nextColour(net_, mine_, goesFirst);
+    fq::startNearby(net_);
+    netRecorded_ = false;
+    confirming_ = false;
+    clearPick();
+    screen_ = Screen::Board;
+  }
+
+  // Kept only if it's one legal move of theirs on our own game, which it's then added
+  // to, so both devices keep the same list of moves.
+  bool takeOpponentState() override {
+    fq::LinkState incoming;
+    if (!play_.takeOpponent(incoming)) return false;
+    if (!fq::takeTheirMove(net_, incoming, fq::other(mine_))) {
+      Serial.println("Four Queens: a move from the other device didn't check out, so it's ignored");
+      return false;
+    }
+    // Their move may have changed what the queen in hand can do.
+    clearPick();
+    return true;
+  }
+
+  bool matchGameOver() const override { return fq::over(net_); }
+
+  // Counted in the same record as games on one device, once.
+  void onMatchEnded() override {
+    if (!netRecorded_) {
+      netRecorded_ = true;
+      fq::addResult(record_, net_);
+      saveRecord();
+    }
+    confirming_ = false;
+    clearPick();
+  }
+
+  void onLinkEnded() override {
+    screen_ = Screen::Menu;
+    confirming_ = false;
+    clearPick();
   }
 
  private:
@@ -194,12 +264,32 @@ class FourQueens final : public Game {
 
   void clearPick() { picked_ = -1; }
 
+  // The game on screen: the match's while there is one, or else the one on this device.
+  const fq::Game& shown() const { return match_.active() ? net_ : game_; }
+
+  const char* matchHeadline() const {
+    switch (fq::outcome(net_)) {
+      case fq::Outcome::Running:
+        return TITLE;
+      case fq::Outcome::WhiteWins:
+        return mine_ == fq::kWhite ? "YOU WIN" : "THEY WIN";
+      case fq::Outcome::BlackWins:
+        return mine_ == fq::kBlack ? "YOU WIN" : "THEY WIN";
+      default:
+        return "A DRAW";
+    }
+  }
+
   // --- Taps ---
 
   TapResult tapMenu(int x, int y) {
-    switch (menuTapAt(inProgress(), x, y)) {
+    const MenuTap tap = menuTapAt(inProgress(), x, y);
+    if (tap != MenuTap::Nothing && tap != MenuTap::Nearby) notice_ = nullptr;
+    switch (tap) {
       case MenuTap::Nothing:
         return TapResult::Nothing;
+      case MenuTap::Nearby:
+        return startNearby();
       case MenuTap::Resume:
         screen_ = Screen::Board;
         return TapResult::RedrawFull;
@@ -210,6 +300,34 @@ class FourQueens final : public Game {
         howToPage_ = 0;
         screen_ = Screen::HowTo;
         return TapResult::Redraw;
+    }
+    return TapResult::Nothing;
+  }
+
+  // Your own game stays saved as it is, and is there again when the match ends.
+  TapResult startNearby() {
+    // A fresh game until the match begins, so the first game's colours come from the
+    // coin toss rather than an old match's ending.
+    fq::startNearby(net_);
+    mine_ = fq::kWhite;
+    if (!match_.enter(linkplay::GameId::FourQueens, linkplay::deviceName())) {
+      notice_ = "THE RADIO WOULDN'T START. TRY AGAIN.";
+      return TapResult::Redraw;
+    }
+    notice_ = nullptr;
+    return TapResult::Redraw;
+  }
+
+  TapResult tapMatchScreen(int x, int y) {
+    switch (linkui::tapAt(match_, x, y)) {
+      case linkui::Tap::PlayAgain:
+        match_.proposeRematch();
+        return TapResult::Redraw;
+      case linkui::Tap::Leave:
+        match_.leave();
+        return TapResult::RedrawFull;
+      case linkui::Tap::Nothing:
+        return TapResult::Nothing;
     }
     return TapResult::Nothing;
   }
@@ -230,7 +348,77 @@ class FourQueens final : public Game {
     return TapResult::Redraw;
   }
 
+  // Picking up and putting down a queen, the same on one device or two. True with
+  // `move` filled in when the tap moves the queen in hand; `changed` says whether
+  // anything else changed.
+  bool tapSquare(const fq::Board& board, int square, fq::Move& move, bool& changed) {
+    changed = false;
+    if (picked_ >= 0 && fq::canReach(board, picked_, square)) {
+      move = fq::Move{static_cast<uint8_t>(picked_), static_cast<uint8_t>(square)};
+      return true;
+    }
+    if (board.cell[square] == board.turn) {
+      // Tapping the queen in hand again puts it down.
+      picked_ = square == picked_ ? -1 : square;
+      changed = true;
+    } else if (picked_ >= 0) {
+      clearPick();
+      changed = true;
+    }
+    return false;
+  }
+
+  // A match: no UNDO, LEAVE in place of NEW GAME, and a queen moves only on your turn,
+  // once the link takes it.
+  TapResult tapMatchBoard(int x, int y) {
+    if (confirming_) {
+      confirming_ = false;
+      if (isOnRightPill(x, y)) {
+        match_.leave();
+        return TapResult::RedrawFull;
+      }
+      return TapResult::Redraw;
+    }
+    if (fq::over(net_)) {
+      if (isOnLeftPill(x, y)) {
+        match_.leave();
+        return TapResult::RedrawFull;
+      }
+      if (isOnRightPill(x, y)) {
+        match_.proposeRematch();
+        return TapResult::Redraw;
+      }
+      return TapResult::Nothing;
+    }
+    if (isOnLeftPill(x, y)) return TapResult::Nothing;  // UNDO, dimmed
+    if (isOnRightPill(x, y)) {
+      // Leaving a game with moves in it asks first.
+      if (net_.plies == 0) {
+        match_.leave();
+        return TapResult::RedrawFull;
+      }
+      clearPick();
+      confirming_ = true;
+      return TapResult::Redraw;
+    }
+
+    const int square = squareAt(x, y);
+    if (square < 0 || !match_.yourTurn()) return TapResult::Nothing;
+    fq::Board board;
+    fq::replay(net_, board);
+    if (board.turn != mine_) return TapResult::Nothing;
+    fq::Move move{};
+    bool changed = false;
+    if (!tapSquare(board, square, move, changed)) return changed ? TapResult::Redraw : TapResult::Nothing;
+    fq::Game after = net_;
+    if (!fq::play(after, move) || !play_.play(fq::toLink(after))) return TapResult::Nothing;  // the link refused it
+    net_ = after;
+    clearPick();
+    return fq::over(net_) ? TapResult::RedrawFull : TapResult::Redraw;
+  }
+
   TapResult tapBoard(int x, int y) {
+    if (match_.active()) return tapMatchBoard(x, y);
     if (confirming_) {
       // NEW GAME starts again. Anything else, KEEP PLAYING or not, goes back to the game:
       // a tap on the board is read as changing your mind, not as a move.
@@ -269,33 +457,18 @@ class FourQueens final : public Game {
     if (square < 0) return TapResult::Nothing;
     fq::Board board;
     fq::replay(game_, board);
-
-    if (picked_ >= 0 && fq::canReach(board, picked_, square)) {
-      const fq::Move move{static_cast<uint8_t>(picked_), static_cast<uint8_t>(square)};
-      if (!fq::play(game_, move)) return TapResult::Nothing;
-      clearPick();
-      if (fq::over(game_)) {
-        settle();
-        persist();
-        return TapResult::RedrawFull;
-      }
+    fq::Move move{};
+    bool changed = false;
+    if (!tapSquare(board, square, move, changed)) return changed ? TapResult::Redraw : TapResult::Nothing;
+    if (!fq::play(game_, move)) return TapResult::Nothing;
+    clearPick();
+    if (fq::over(game_)) {
+      settle();
       persist();
-      return TapResult::Redraw;
+      return TapResult::RedrawFull;
     }
-    if (board.cell[square] == board.turn) {
-      // Tapping the queen in hand again puts it down.
-      if (square == picked_) {
-        clearPick();
-        return TapResult::Redraw;
-      }
-      picked_ = square;
-      return TapResult::Redraw;
-    }
-    if (picked_ >= 0) {
-      clearPick();
-      return TapResult::Redraw;
-    }
-    return TapResult::Nothing;
+    persist();
+    return TapResult::Redraw;
   }
 
   // A new game, with whoever started the last one starting again: SWAP changes it.
@@ -348,6 +521,9 @@ class FourQueens final : public Game {
         ui::drawRow(frame, top, rows.labels[i], nullptr);
       }
     }
+    constexpr int NOTICE = 26;
+    const int noticeTop = rows.topOf(0) - ui::GAP - NOTICE;
+    if (notice_ != nullptr) drawTextInBox(frame, Font::Size14, SIDE, noticeTop, BODY_WIDTH, NOTICE, notice_);
     if (!record_.hasLast) return;
 
     // The last game's final board, and how it ended.
@@ -368,7 +544,7 @@ class FourQueens final : public Game {
     constexpr int CAPTION = 24;
     constexpr int BLOCK = MINI_SIDE + 2 * ui::RULE + ui::GAP + CAPTION;
     const int roomTop = ruleTextTop + ruleHeight;
-    const int roomBottom = rows.topOf(0) - ui::GAP;
+    const int roomBottom = (notice_ != nullptr ? noticeTop : rows.topOf(0)) - ui::GAP;
     const int top = roomTop + (roomBottom - roomTop - BLOCK) / 2 + ui::RULE;
     boardAt(frame, (SCREEN_WIDTH - MINI_SIDE) / 2, top, MINI, ui::RULE, record_.lastCells);
     drawTextInBox(frame, Font::Size14, SIDE, top + MINI_SIDE + ui::RULE + ui::GAP, BODY_WIDTH, CAPTION, caption);
@@ -441,7 +617,8 @@ class FourQueens final : public Game {
     fq::Board board;
     fq::Outcome result = fq::Outcome::Running;
     int seen = 1;
-    fq::replay(game_, board, &result, &seen);
+    const fq::Game& game = shown();
+    fq::replay(game, board, &result, &seen);
     const bool over = result != fq::Outcome::Running;
 
     boardAt(frame, BOARD_LEFT, BOARD_TOP, CELL, ui::BOARD_FRAME, board.cell);
@@ -461,15 +638,15 @@ class FourQueens final : public Game {
       // The last move, for the player who was just handed the device: a ring where the
       // queen came from and brackets where it went.
       fq::Move last{};
-      if (fq::lastMove(game_, last)) {
+      if (fq::lastMove(game, last)) {
         drawRing(frame, squareLeft(last.from) + CELL / 2, squareTop(last.from) + CELL / 2, RING_RADIUS, 2, true);
         brackets(frame, squareLeft(last.to), squareTop(last.to), CELL, 16, 3);
       }
     }
 
     drawStatus(frame, board, result);
-    drawCaption(frame, result, seen);
-    drawPills(frame, over);
+    drawCaption(frame, game, result, seen);
+    drawPills(frame, game, over);
   }
 
   // Outlined while the game runs. Solid at the end, a fill that comes once, with the
@@ -477,8 +654,14 @@ class FourQueens final : public Game {
   void drawStatus(uint8_t* frame, const fq::Board& board, fq::Outcome result) {
     const bool over = result != fq::Outcome::Running;
     char text[32];
+    const bool inMatch = match_.active();
     if (confirming_) {
-      snprintf(text, sizeof(text), "END THIS GAME?");
+      snprintf(text, sizeof(text), inMatch ? "LEAVE THIS GAME?" : "END THIS GAME?");
+    } else if (inMatch && over) {
+      snprintf(text, sizeof(text), "%s", matchHeadline());
+    } else if (inMatch) {
+      const bool yours = board.turn == mine_ && match_.yourTurn();
+      snprintf(text, sizeof(text), yours ? "YOUR MOVE" : "THEIR MOVE");
     } else if (result == fq::Outcome::WhiteWins) {
       snprintf(text, sizeof(text), "WHITE WINS");
     } else if (result == fq::Outcome::BlackWins) {
@@ -496,12 +679,12 @@ class FourQueens final : public Game {
     drawTextInBox(frame, Font::Size30, SIDE, STATUS_TOP, BODY_WIDTH, STATUS_HEIGHT, text, !over);
   }
 
-  void drawCaption(uint8_t* frame, fq::Outcome result, int seen) {
+  void drawCaption(uint8_t* frame, const fq::Game& game, fq::Outcome result, int seen) {
     char text[64];
     switch (result) {
       case fq::Outcome::WhiteWins:
       case fq::Outcome::BlackWins:
-        snprintf(text, sizeof(text), "FOUR IN A LINE AFTER %d MOVES", game_.plies);
+        snprintf(text, sizeof(text), "FOUR IN A LINE AFTER %d MOVES", game.plies);
         break;
       case fq::Outcome::DrawRepeat:
         snprintf(text, sizeof(text), "SAME POSITION THREE TIMES");
@@ -513,12 +696,14 @@ class FourQueens final : public Game {
         snprintf(text, sizeof(text), "NO MOVE LEFT TO PLAY");
         break;
       case fq::Outcome::Running:
-        if (game_.plies == 0) {
-          snprintf(text, sizeof(text), "SWAP LETS %s START", colourName(fq::other(game_.first)));
-        } else if (seen >= 2) {
+        if (seen >= 2) {
           snprintf(text, sizeof(text), "SEEN TWICE: ONCE MORE IS A DRAW");
+        } else if (match_.active()) {
+          snprintf(text, sizeof(text), "YOU PLAY %s. MOVE %d OF %d", colourName(mine_), game.plies + 1, fq::kMaxPlies);
+        } else if (game.plies == 0) {
+          snprintf(text, sizeof(text), "SWAP LETS %s START", colourName(fq::other(game.first)));
         } else {
-          snprintf(text, sizeof(text), "MOVE %d OF %d", game_.plies + 1, fq::kMaxPlies);
+          snprintf(text, sizeof(text), "MOVE %d OF %d", game.plies + 1, fq::kMaxPlies);
         }
         break;
     }
@@ -527,14 +712,28 @@ class FourQueens final : public Game {
     drawTextInBox(frame, font, SIDE, CAPTION_TOP, BODY_WIDTH, CAPTION_HEIGHT, text);
   }
 
-  void drawPills(uint8_t* frame, bool over) {
+  void drawPills(uint8_t* frame, const fq::Game& game, bool over) {
+    if (match_.active()) {
+      // No UNDO between two devices: a move has already gone to the other one.
+      if (confirming_) {
+        ui::drawPill(frame, SIDE, PILL_TOP, HALF_WIDTH, "KEEP PLAYING", false);
+        ui::drawPill(frame, RIGHT_LEFT, PILL_TOP, HALF_WIDTH, "LEAVE", true);
+      } else if (over) {
+        ui::drawPill(frame, SIDE, PILL_TOP, HALF_WIDTH, "DONE", false);
+        ui::drawPill(frame, RIGHT_LEFT, PILL_TOP, HALF_WIDTH, "PLAY AGAIN", true);
+      } else {
+        ui::drawDimmedPill(frame, SIDE, PILL_TOP, HALF_WIDTH, "UNDO");
+        ui::drawPill(frame, RIGHT_LEFT, PILL_TOP, HALF_WIDTH, "LEAVE", true);
+      }
+      return;
+    }
     if (confirming_) {
       ui::drawPill(frame, SIDE, PILL_TOP, HALF_WIDTH, "KEEP PLAYING", false);
       ui::drawPill(frame, RIGHT_LEFT, PILL_TOP, HALF_WIDTH, "NEW GAME", true);
     } else if (over) {
       ui::drawPill(frame, SIDE, PILL_TOP, HALF_WIDTH, "DONE", false);
       ui::drawPill(frame, RIGHT_LEFT, PILL_TOP, HALF_WIDTH, "PLAY AGAIN", true);
-    } else if (game_.plies == 0) {
+    } else if (game.plies == 0) {
       ui::drawPill(frame, SIDE, PILL_TOP, HALF_WIDTH, "SWAP", false);
       ui::drawDimmedPill(frame, RIGHT_LEFT, PILL_TOP, HALF_WIDTH, "NEW GAME");
     } else {
@@ -600,6 +799,16 @@ class FourQueens final : public Game {
 
   // The queen in hand, or -1.
   int picked_ = -1;
+  // THE RADIO WOULDN'T START, on the menu until the next tap there.
+  const char* notice_ = nullptr;
+
+  // Nearby: the game both devices play, kept as its moves on each, and the colour this
+  // one plays. A match isn't saved; your own game above stays as it was.
+  fq::Game net_{};
+  uint8_t mine_ = fq::kWhite;
+  bool netRecorded_ = false;
+  linkplay::Play<fq::LinkState> play_;
+  linkplay::Match match_{play_, *this};
 };
 
 FourQueens instance;

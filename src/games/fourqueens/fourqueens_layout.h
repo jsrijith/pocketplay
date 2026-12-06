@@ -49,7 +49,7 @@ inline bool isOnRightPill(int x, int y) { return ui::isInBox(x, y, RIGHT_LEFT, P
 inline bool isOnWidePill(int x, int y) { return ui::isInBox(x, y, SIDE, PILL_TOP, BODY_WIDTH, ui::PILL_HEIGHT); }
 
 // The menu's rows, anchored to the bottom.
-enum class MenuTap : uint8_t { Nothing, Play, Resume, NewGame, HowTo };
+enum class MenuTap : uint8_t { Nothing, Play, Resume, NewGame, Nearby, HowTo };
 
 struct MenuRows {
   static constexpr int MAX = 4;
@@ -72,6 +72,7 @@ inline MenuRows menuRows(bool inProgress) {
   } else {
     rows.add("PLAY", MenuTap::Play);
   }
+  rows.add("PLAY NEARBY", MenuTap::Nearby);
   rows.add("HOW TO PLAY", MenuTap::HowTo);
   return rows;
 }

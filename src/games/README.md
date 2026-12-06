@@ -30,7 +30,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`dotsandboxes/`](dotsandboxes/) | Dots and Boxes | davozola's CrossPlay fork | Taps found by the nearest free line (`dotsandboxes_layout.h`), and a nearby turn of several lines held until `SUBMIT`, then sent as one move (`dotsandboxes_link.h`) |
 | [`dungeon/`](dungeon/) | D&Diagrams | CrossPlay | The worked example of a port, with a layout struct for taps |
 | [`farkle/`](farkle/) | Farkle | Original | Two players passing one device, and a whole-game state struct ready to send to a second one |
-| [`fourqueens/`](fourqueens/) | Four Queens | Original | A game kept as its list of moves, with a repeated position found by replaying it, and a test that searches every placement to show a player is never left without a move |
+| [`fourqueens/`](fourqueens/) | Four Queens | Original | A game kept as its list of moves, with a repeated position found by replaying it, and a test that searches every placement to show a player is never left without a move. Nearby, only the newest move travels and each side adds it to its own list (`fourqueens_link.h`) |
 | [`game2048/`](game2048/) | 2048 | touch-licorice-apps | Swipes and the Up and Down buttons moving the whole board |
 | [`gridgambit/`](gridgambit/) | Grid Gambit | Original | Puzzles made between taps (`Game::update`), graded by a solver |
 | [`hashi/`](hashi/) | Hashi | touch-licorice-apps | Taps on the water between two cells, found from the same geometry that draws the board (`hashi_layout.h`) |
