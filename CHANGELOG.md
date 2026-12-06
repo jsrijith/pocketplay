@@ -4,7 +4,7 @@ What's new in each release, written for players. Each release's notes on GitHub 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
-## Unreleased
+## 0.15.0
 
 - **Settler Dice:** six resource dice for the CATAN Dice Game, with the board and the score kept on paper. Roll up to three times a turn: tap a die, then a row of the build table (road, knight, settlement or city) to set it aside, and tap it there to roll it again. A row only takes its own resources, a whole build is underlined, and the caption lists what you can build. Keep a lone gold in the gold row until a second one comes up, then tap any empty slot to trade the two for that resource. The turn is saved after every tap.
 - **Four Queens:** a new board game for two players on a 5x5 board, six queens each. Queens slide like chess queens, without jumping or taking, and the first to line up four of their own in a row, column or diagonal wins. The third repeat of a position is a draw. `SWAP` picks who starts, `UNDO` goes back any number of moves, and the menu keeps the score. `PLAY NEARBY` plays a second Sticky, and the game is saved after every move.
