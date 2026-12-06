@@ -60,6 +60,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`sudoku/`](sudoku/) | Sudoku | CrossPlay | Puzzles made between taps (`Game::update`), with pencil marks |
 | [`suguru/`](suguru/) | Suguru | touch-licorice-apps | Outlined regions on a grid, in four banks |
 | [`symboldice/`](symboldice/) | Symbol Dice | Original | Dice of symbols and a turn counter for a roll-and-write game |
+| [`settlerdice/`](settlerdice/) | Settler Dice | Original | Resource dice drawn from shapes at any size, and a table that checks what goes where |
 | [`textadv/`](textadv/) | Text Adventures | touch-licorice-apps | Story files from the card, and the Z-machine run between taps |
 | [`thinkalike/`](thinkalike/) | Think Alike | Original | A text file the player edits on the card, reshuffled when it changes |
 | [`tictactoe/`](tictactoe/) | Tic Tac Toe | CrossPlay | The smallest game: the example to copy |

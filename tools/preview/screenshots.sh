@@ -62,6 +62,7 @@ SHOTS=(
   "sudoku sudokuGame tap:218,604 update tap:342,752 tap:342,752"
   "suguru suguruGame tap:153,297"
   "symboldice symbolDiceGame tap:60,758"
+  "settlerdice settlerDiceGame down tap:278,238 tap:240,446 tap:354,238 tap:240,654 tap:50,238 tap:240,446"
   "textadv textAdventuresGame tap:240,140 update"
   "thinkalike thinkAlikeGame"
   "tictactoe ticTacToe tap:240,450 tap:100,320 tap:380,320"
