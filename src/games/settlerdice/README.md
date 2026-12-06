@@ -32,7 +32,7 @@ Each of the six dice shows one of six faces:
 
 ## The table
 
-The table has a row each for the **road**, **knight**, **settlement** and **city**. Each row shows what it costs as dimmed faces:
+The table has a row each for the **road**, **knight**, **settlement** and **city**, and a **gold row** under them (see Gold). Each build row shows what it costs as dimmed faces:
 
 | Build | Cost |
 |---|---|
@@ -41,18 +41,19 @@ The table has a row each for the **road**, **knight**, **settlement** and **city
 | Settlement | brick, lumber, wool, grain |
 | City | 3 ore, 2 grain |
 
-- A die only goes into a slot of its own face. If a row has no room for it, the caption says so (`NO ROOM FOR WOOL IN ROAD`), and the die stays picked so you can tap another row.
+- A die goes into the slot you tap if it's of the die's own face, or else into the first free slot that is. If a row has no room for it, the caption says so (`NO ROOM FOR WOOL IN ROAD`), and the die stays picked so you can tap another row.
 - When a build is whole, it gets a line under it and the row's icon turns black. The caption then lists what you can build, such as `BUILDS: 2 ROADS, 1 KNIGHT`.
 - Once a road or knight is whole, its row opens space for another one, up to three roads or two knights.
 
 ## Gold
 
-Gold builds nothing by itself. Once you've finished rolling, you can trade two gold for any one resource:
+Gold builds nothing on its own, but two gold buy any one resource you choose.
 
-- Pick a gold die, then tap the row you want a resource for. If another gold die is in the tray, the picked die turns into the resource that row needs next, with a small coin on it.
-- The second gold is spent, and is crossed out in the tray. One gold on its own can't be used (`A TRADE NEEDS 2 GOLD`).
-- A trade ends your rolling. The capsule says `ROLLING DONE` and `ROLL` dims.
-- Tapping a traded die in the table undoes the trade: both dice are gold again, and you can roll again if you have rolls left.
+- **Keep a gold:** the bottom row of the table is the gold row. Pick a gold die, then tap that row, and the die stays out of later rolls. That way one gold can wait until a second one comes up. Tap a gold in the gold row to put it back in the tray.
+- **Trade two gold:** pick a gold die while another gold is in the gold row or the tray. Then tap the empty slot you want, such as a grain slot. The picked die turns into that resource and gets a small coin mark.
+- The other gold is spent and is crossed out, using a kept gold before one in the tray. One gold with no partner can't be traded (`ONE GOLD: KEEP IT IN THE GOLD ROW`).
+- **A trade ends your rolling:** the capsule says `ROLLING DONE` and `ROLL` dims. With 4 or 6 gold you can trade two or three times.
+- **Undo a trade:** tap the traded die in the table. Both dice turn back to gold, and you can roll again if you have rolls left.
 
 ## Saves
 

@@ -33,7 +33,7 @@ uint32_t randomFor(std::initializer_list<int> faces) {
 // Every die is in the tray or in exactly one slot, and the turn is one play can reach.
 bool sound(const Turn& t) {
   if (!valid(t)) return false;
-  for (int b = 0; b < kBuilds; b++) {
+  for (int b = 0; b < kRows; b++) {
     for (int s = 0; s < slotCount(b); s++) {
       int n = 0;
       for (int d = 0; d < kDice; d++) n += (t.row[d] == b && t.slot[d] == s) ? 1 : 0;
@@ -92,7 +92,7 @@ void testMatching() {
   CHECK(drop(t, 5, City) == Drop::NoRoom);  // one city a turn, and no wool in it anyway
   CHECK(drop(t, 0, Knight) == Drop::Refused);  // already in the table
   CHECK(drop(t, 6, Knight) == Drop::Refused && drop(t, -1, Knight) == Drop::Refused);
-  CHECK(drop(t, 5, 4) == Drop::Refused);
+  CHECK(drop(t, 5, kRows) == Drop::Refused);
   CHECK(sound(t));
 }
 
@@ -155,6 +155,56 @@ void testSixGold() {
   CHECK(sound(t));
 }
 
+// A lone gold waits in the gold row, kept from later rolls, and pays half of a trade when a
+// second gold comes up. A trade picks the slot it fills, so it buys any resource.
+void testParkedGold() {
+  Turn t;
+  CHECK(roll(t, randomFor({Gold, Brick, Ore, Ore, Ore, Ore})));
+  CHECK(drop(t, 0, Knight) == Drop::NeedsGold);
+  CHECK(drop(t, 2, kGoldRow) == Drop::NoRoom);  // only gold waits there
+  CHECK(drop(t, 0, kGoldRow) == Drop::Placed && t.row[0] == kGoldRow && t.slot[0] == 0);
+  CHECK(roll(t, randomFor({Wool, Gold, Wool, Wool, Wool})));  // dice 1 to 5
+  CHECK(t.face[0] == Gold && t.row[0] == kGoldRow);  // kept from the roll
+  CHECK(t.face[2] == Gold);
+
+  // Grain, though the knight's ore and wool are still empty: the slot tapped decides.
+  CHECK(drop(t, 2, Knight, 2) == Drop::Traded);
+  CHECK(t.face[2] == Grain && t.row[2] == Knight && t.slot[2] == 2);
+  CHECK(t.partner[2] == 0 && spent(t, 0));  // the waiting gold paid
+  CHECK(!lift(t, 0));  // a spent gold stays until its trade is undone
+  CHECK(traded(t) && !canRoll(t));
+  CHECK(sound(t));
+
+  CHECK(lift(t, 2));
+  CHECK(t.face[2] == Gold && !spent(t, 0) && canRoll(t));
+  CHECK(lift(t, 0) && inTray(t, 0));  // a waiting gold goes back to the tray to roll again
+  CHECK(sound(t));
+}
+
+// A die goes to the slot tapped when it fits there, and to the first that fits otherwise.
+void testWantedSlot() {
+  Turn t;
+  CHECK(roll(t, randomFor({Ore, Ore, Grain, Ore, Wool, Lumber})));
+  CHECK(drop(t, 0, City, 2) == Drop::Placed && t.slot[0] == 2);
+  CHECK(drop(t, 1, City, 2) == Drop::Placed && t.slot[1] == 0);  // taken: the first free ore
+  CHECK(drop(t, 2, City, 1) == Drop::Placed && t.slot[2] == 3);  // an ore slot: the first grain
+  CHECK(drop(t, 4, Knight, 9) == Drop::Placed && t.slot[4] == 1);  // past the row: the first
+  CHECK(sound(t));
+}
+
+// Two gold waiting can trade with each other's help from the tray, and gold in the gold row
+// is spent before gold in the tray.
+void testGoldRowFirst() {
+  Turn t;
+  CHECK(roll(t, randomFor({Gold, Gold, Gold, Ore, Ore, Ore})));
+  CHECK(drop(t, 2, kGoldRow, 4) == Drop::Placed && t.slot[2] == 0);  // packed from the left
+  CHECK(drop(t, 0, Road, 1) == Drop::Traded && t.face[0] == Lumber);
+  CHECK(t.partner[0] == 2);  // the waiting one, not die 1 in the tray
+  CHECK(usable(t, 1));
+  CHECK(drop(t, 1, Road) == Drop::NeedsGold);  // nothing left to pair with
+  CHECK(sound(t));
+}
+
 void testValid() {
   Turn t;
   CHECK(valid(t));
@@ -197,6 +247,17 @@ void testValid() {
   bad.partner[4] = 3;  // two trades spending the same gold
   CHECK(!valid(bad));
   bad = base;
+  bad.row[3] = kGoldRow;
+  bad.slot[3] = 0;
+  CHECK(valid(bad));  // the spent gold may wait in the gold row
+  bad.face[3] = Wool;  // but only gold waits there
+  CHECK(!valid(bad));
+  bad = base;
+  bad.row[2] = kGoldRow;
+  bad.slot[2] = 0;
+  bad.face[2] = Gold;  // a waiting gold with a trade
+  CHECK(!valid(bad));
+  bad = base;
   bad.face[1] = 6;
   CHECK(!valid(bad));
 }
@@ -210,6 +271,9 @@ int main() {
   testRepeats();
   testGold();
   testSixGold();
+  testParkedGold();
+  testWantedSlot();
+  testGoldRowFirst();
   testValid();
   std::printf("settlerdice rules: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;

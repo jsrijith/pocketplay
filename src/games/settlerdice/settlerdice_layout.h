@@ -25,14 +25,15 @@ constexpr int TRAY_TOP = CAPTION_TOP + CAPTION_HEIGHT + 12;
 constexpr int TRAY_LEFT = (SCREEN_WIDTH - settlerdice::kDice * DIE - (settlerdice::kDice - 1) * DIE_GAP) / 2;
 inline int trayDieLeft(int die) { return TRAY_LEFT + die * (DIE + DIE_GAP); }
 
-// The build table: a row a build, an icon cell, then up to six slots.
+// The table: a row a build and the gold row under them, each an icon cell and up to six
+// slots.
 constexpr int TABLE_TOP = TRAY_TOP + DIE + 20;
-constexpr int ROW_HEIGHT = 104;
+constexpr int ROW_HEIGHT = 86;
 constexpr int ICON_WIDTH = 64;
 constexpr int SLOT_WIDTH = (BODY_WIDTH - ICON_WIDTH) / settlerdice::kSlots;  // 64
 constexpr int SLOT_DIE = 56;
-constexpr int TABLE_HEIGHT = settlerdice::kBuilds * ROW_HEIGHT;
-inline int rowTop(int build) { return TABLE_TOP + build * ROW_HEIGHT; }
+constexpr int TABLE_HEIGHT = settlerdice::kRows * ROW_HEIGHT;
+inline int rowTop(int row) { return TABLE_TOP + row * ROW_HEIGHT; }
 inline int slotLeft(int slot) { return SIDE + ICON_WIDTH + slot * SLOT_WIDTH; }
 
 // ROLL and NEW TURN along the bottom.

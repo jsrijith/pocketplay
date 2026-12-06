@@ -379,7 +379,7 @@ class SettlerDice final : public Game {
       return TapResult::Redraw;
     }
     const uint8_t was = turn_.face[picked_];
-    const sd::Drop result = sd::drop(turn_, picked_, build);
+    const sd::Drop result = sd::drop(turn_, picked_, build, slot);
     Note note = Note::None;
     switch (result) {
       case sd::Drop::Placed: break;
@@ -433,7 +433,7 @@ class SettlerDice final : public Game {
     for (int b = 0; b < sd::kBuilds; b++) {
       const int n = sd::completed(turn_, b);
       if (n == 0) continue;
-      written += std::snprintf(out + written, size - written, "%s %d %s%s", any ? "," : "", n, sd::kBuildNames[b],
+      written += std::snprintf(out + written, size - written, "%s %d %s%s", any ? "," : "", n, sd::kRowNames[b],
                                n > 1 ? "S" : "");
       any = true;
     }
@@ -442,14 +442,20 @@ class SettlerDice final : public Game {
 
   void drawCaption(uint8_t* frame) const {
     char text[64];
-    if (note_ == Note::NoRoom) {
-      std::snprintf(text, sizeof(text), "NO ROOM FOR %s IN %s", sd::kFaceNames[noteFace_], sd::kBuildNames[noteBuild_]);
+    if (note_ == Note::NoRoom && noteBuild_ == sd::kGoldRow) {
+      std::snprintf(text, sizeof(text), "ONLY GOLD GOES IN THE GOLD ROW");
+    } else if (note_ == Note::NoRoom) {
+      std::snprintf(text, sizeof(text), "NO ROOM FOR %s IN %s", sd::kFaceNames[noteFace_], sd::kRowNames[noteBuild_]);
     } else if (note_ == Note::NeedsGold) {
-      std::snprintf(text, sizeof(text), "A TRADE NEEDS 2 GOLD");
+      std::snprintf(text, sizeof(text), "ONE GOLD: KEEP IT IN THE GOLD ROW");
     } else if (note_ == Note::Traded) {
       std::snprintf(text, sizeof(text), "2 GOLD TRADED FOR %s", sd::kFaceNames[noteFace_]);
     } else if (picked_ >= 0 && turn_.face[picked_] == sd::Gold) {
-      std::snprintf(text, sizeof(text), "GOLD: TAP A ROW TO TRADE 2 FOR 1");
+      if (sd::spareGold(turn_, picked_) >= 0) {
+        std::snprintf(text, sizeof(text), "2 GOLD: TAP THE SLOT YOU WANT");
+      } else {
+        std::snprintf(text, sizeof(text), "GOLD: TAP THE GOLD ROW TO KEEP IT");
+      }
     } else if (picked_ >= 0) {
       std::snprintf(text, sizeof(text), "%s PICKED: TAP A ROW", sd::kFaceNames[turn_.face[picked_]]);
     } else if (turn_.rolls == 0) {
@@ -480,11 +486,7 @@ class SettlerDice final : public Game {
         continue;
       }
       if (sd::spent(turn_, d)) {
-        // Spent in a trade: dimmed and struck through.
-        die(frame, left, TRAY_TOP, DIE, turn_.face[d], true);
-        const Pen pen{frame, false};
-        stroke(pen, left + 8, TRAY_TOP + DIE - 8, left + DIE - 8, TRAY_TOP + 8, 9, false);
-        stroke(pen, left + 8, TRAY_TOP + DIE - 8, left + DIE - 8, TRAY_TOP + 8, 5, true);
+        spentDie(frame, left, TRAY_TOP, DIE);
         continue;
       }
       die(frame, left, TRAY_TOP, DIE, turn_.face[d]);
@@ -492,12 +494,44 @@ class SettlerDice final : public Game {
     }
   }
 
+  // A gold die spent in a trade: dimmed and struck through.
+  static void spentDie(uint8_t* frame, int left, int top, int size) {
+    die(frame, left, top, size, sd::Gold, true);
+    const Pen pen{frame, false};
+    const int in = size / 8;
+    stroke(pen, left + in, top + size - in, left + size - in, top + in, 9, false);
+    stroke(pen, left + in, top + size - in, left + size - in, top + in, 5, true);
+  }
+
+  // The gold row: gold kept from later rolls, and the next place for one dimmed.
+  void drawGoldRow(uint8_t* frame) const {
+    const int top = rowTop(sd::kGoldRow);
+    face(Pen{frame, false}, SIDE + ICON_WIDTH / 2, top + ROW_HEIGHT / 2, 40, sd::Gold);
+    const int dieTop = top + (ROW_HEIGHT - SLOT_DIE) / 2;
+    bool placeholder = false;
+    for (int s = 0; s < sd::kSlots; s++) {
+      const int left = slotLeft(s) + (SLOT_WIDTH - SLOT_DIE) / 2;
+      const int d = sd::occupant(turn_, sd::kGoldRow, s);
+      if (d < 0) {
+        if (!placeholder) die(frame, left, dieTop, SLOT_DIE, sd::Gold, true);
+        placeholder = true;
+        continue;
+      }
+      if (sd::spent(turn_, d)) {
+        spentDie(frame, left, dieTop, SLOT_DIE);
+      } else {
+        die(frame, left, dieTop, SLOT_DIE, sd::Gold);
+      }
+    }
+  }
+
   void drawTable(uint8_t* frame) const {
     drawRectOutline(frame, SIDE, TABLE_TOP, BODY_WIDTH, TABLE_HEIGHT, ui::RULE);
     fillRect(frame, SIDE + ICON_WIDTH - 1, TABLE_TOP, ui::RULE, TABLE_HEIGHT, true);
+    for (int r = 1; r < sd::kRows; r++) fillRect(frame, SIDE, rowTop(r) - 1, BODY_WIDTH, ui::RULE, true);
+    drawGoldRow(frame);
     for (int b = 0; b < sd::kBuilds; b++) {
       const int top = rowTop(b);
-      if (b > 0) fillRect(frame, SIDE, top - 1, BODY_WIDTH, ui::RULE, true);
       // The icon cell turns solid once the row holds a whole build.
       const bool built = sd::completed(turn_, b) > 0;
       if (built) fillRect(frame, SIDE, top, ICON_WIDTH, ROW_HEIGHT, true);
