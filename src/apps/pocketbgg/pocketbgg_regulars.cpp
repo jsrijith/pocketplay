@@ -29,10 +29,14 @@ bool loggable(const std::string& name, const std::string& username) {
 
 }  // namespace
 
+std::string playerKey(const std::string& name, const std::string& username) {
+  return username.empty() ? "n:" + lower(name) : "u:" + lower(username);
+}
+
 void addPlayers(const PlaysPage& page, PlayerCounts& counts) {
   for (const PlaysPage::Player& player : page.players) {
     if (!loggable(player.name, player.username)) continue;
-    const std::string key = player.username.empty() ? "n:" + lower(player.name) : "u:" + lower(player.username);
+    const std::string key = playerKey(player.name, player.username);
     auto found = counts.find(key);
     if (found == counts.end()) {
       counts.emplace(key, Regular{player.name, player.username, 1});

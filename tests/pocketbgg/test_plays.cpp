@@ -46,6 +46,8 @@ void testSample() {
   check(page.total == 3396 && playsPages(page.total) == 34, "3396 plays, on 34 pages");
   check(page.plays.size() == 7, "seven plays: the one with no date is left out");
   check(page.plays.size() == 7 && page.plays[0].gameId == 266083 && page.plays[0].date == 20261117, "newest first");
+  check(page.plays.size() == 7 && page.plays[0].name == "L.L.A.M.A." && page.plays[4].name == "Azul", "each play keeps its game's name");
+  check(page.plays.size() == 7 && page.plays[0].playerCount == 0, "the sample's players are stripped");
 
   LastPlayed latest;
   addPlays(page, latest);
@@ -107,6 +109,30 @@ void testAnswers() {
         "a page cut off inside a play");
 }
 
+// Each play knows which of the page's players were in it, even past a play with no date.
+void testPlayersPerPlay() {
+  const std::string xml =
+      "<plays total=\"3\">"
+      "<play id=\"1\" date=\"2026-02-01\"><item name=\"Caf&#233; &amp; Co\" objectid=\"5\"/>"
+      "<players><player username=\"me\" name=\"Me\"/><player username=\"\" name=\"Alex\"/></players></play>"
+      "<play id=\"2\" date=\"\"><item name=\"Lost\" objectid=\"6\"/>"
+      "<players><player username=\"\" name=\"Sam\"/></players></play>"
+      "<play id=\"3\" date=\"2026-01-05\"><item name=\"Go\" objectid=\"7\"/>"
+      "<players><player username=\"\" name=\"Kim\"/><player username=\"me\" name=\"Me\"/><player username=\"\" name=\"Lee\"/></players></play>"
+      "<play id=\"4\" date=\"2026-01-04\"><item name=\"Go\" objectid=\"7\"/></play>"
+      "</plays>";
+  PlaysPage page;
+  check(parse(xml, page) == PlaysResult::Ok, "a page with players parses");
+  check(page.players.size() == 6, "every player, the undated play's too");
+  check(page.plays.size() == 3, "the undated play is left out");
+  if (page.plays.size() != 3) return;
+  check(page.plays[0].name == "Cafe & Co", "the name is decoded to ASCII");
+  check(page.plays[0].firstPlayer == 0 && page.plays[0].playerCount == 2, "the first play's two players");
+  check(page.plays[1].firstPlayer == 3 && page.plays[1].playerCount == 3, "the third's three, past the undated play's one");
+  check(page.players[page.plays[1].firstPlayer].name == "Kim", "and they're the right ones");
+  check(page.plays[2].playerCount == 0, "a play with no players");
+}
+
 }  // namespace
 
 int main() {
@@ -114,6 +140,7 @@ int main() {
   testApply();
   testDates();
   testAnswers();
+  testPlayersPerPlay();
   if (failures) {
     std::printf("pocketbgg plays: %d failed\n", failures);
     return 1;

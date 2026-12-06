@@ -33,6 +33,9 @@ struct Regular {
 // renamed player stays one person, and otherwise their name, ignoring case.
 using PlayerCounts = std::map<std::string, Regular>;
 
+// That key: "u:" and the username, or "n:" and the name, in lower case.
+std::string playerKey(const std::string& name, const std::string& username);
+
 // Counts each player on the page once per play. Pages come newest first, so the name kept is
 // the first one seen, the latest. A name that's empty, or too long to log (kMaxPlayerName), is
 // skipped.

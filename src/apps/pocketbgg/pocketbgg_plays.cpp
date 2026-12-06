@@ -55,7 +55,7 @@ PlaysResult parsePlaysPage(const char* data, size_t size, PlaysPage& out) {
     const uint32_t date = parseDate(dateText);
     const std::string item = xml::openingTag(text, playAfter, stop, "item");
     const long gameId = xml::attributeNumber(item, "objectid", 0);
-    if (date != 0 && gameId > 0) page.plays.push_back({static_cast<uint32_t>(gameId), date});
+    const size_t firstPlayer = page.players.size();
     size_t playerAt = playAfter;
     while (true) {
       size_t playerAfter = 0;
@@ -67,6 +67,12 @@ PlaysResult parsePlaysPage(const char* data, size_t size, PlaysPage& out) {
       xml::attribute(player, "username", username);
       page.players.push_back({toAscii(name.data(), name.size()), toAscii(username.data(), username.size())});
       playerAt = playerAfter;
+    }
+    if (date != 0 && gameId > 0) {
+      std::string name;
+      xml::attribute(item, "name", name);
+      page.plays.push_back({static_cast<uint32_t>(gameId), date, toAscii(name.data(), name.size()), firstPlayer,
+                            page.players.size() - firstPlayer});
     }
     at = stop + 7;
   }
