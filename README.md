@@ -96,7 +96,7 @@ Opened from the grid icon beside the Settings cog.
 | App | What it is |
 |---|---|
 | [**Calculator**](src/apps/calculator/README.md) | A pocket calculator with + − × ÷, percent and backspace, working each step out as you go, as a desk calculator does. |
-| [**PocketBGG**](src/apps/pocketbgg/README.md) | Your BoardGameGeek collection: syncs over Wi-Fi with your own BGG token, then browses offline with each game's cover, plays and last-played date, filtered by status, plays and player count. Can also log plays, with who played and who won, to upload to BGG. |
+| [**PocketBGG**](src/apps/pocketbgg/README.md) | Your BoardGameGeek collection: syncs over Wi-Fi with your own BGG token, then browses offline with each game's cover, plays and last-played date, filtered by status, plays and player count, with stats of your plays by year. Can also log plays, with who played and who won, to upload to BGG. |
 
 ## Disclaimer
 
@@ -280,7 +280,7 @@ PocketPlay keeps everything it saves in one hidden folder, `/.pocketplay/`. A fe
 | Crown & Crest | `crowncrest.sav` | The current turn |
 | Sensei Duel | `senseiduel.sav` | The cards dealt |
 | Calculator | `calculator.sav` | The calculation on screen |
-| PocketBGG | `pocketbgg-list.bin`, `pocketbgg-filter.sav`, `pocketbgg-t<game>-<picture>.bin` for each cover, `pocketbgg-regulars.bin`, `pocketbgg-queue.bin` and `pocketbgg-session.bin` | Your synced collection, the filter, the covers, the people you play with most, the plays logged but not yet uploaded, and your BGG login if you log in to upload plays |
+| PocketBGG | `pocketbgg-list.bin`, `pocketbgg-filter.sav`, `pocketbgg-t<game>-<picture>.bin` for each cover, `pocketbgg-regulars.bin`, `pocketbgg-plays.bin`, `pocketbgg-queue.bin` and `pocketbgg-session.bin` | Your synced collection, the filter, the covers, the people you play with most, every play for the stats, the plays logged but not yet uploaded, and your BGG login if you log in to upload plays |
 
 **Good to know:**
 

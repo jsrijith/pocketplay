@@ -4,6 +4,10 @@ What's new in each release, written for players. Each release's notes on GitHub 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
+## Unreleased
+
+- **PocketBGG: `STATS`**, a look at what you've played, a year at a time or all time. `TOTALS` has your plays, games, games new to you, days played, players and H-index, how many of your owned games you played, and plays by month. `GAMES` has your 10 most played, and `PEOPLE` who you play with most, plays by player count and by day of the week. It's worked out on the device from every play a sync reads, so sync once for it to fill in.
+
 ## 0.15.0
 
 - **Settler Dice:** six resource dice for the CATAN Dice Game, with the board and the score kept on paper. Roll up to three times a turn: tap a die, then a row of the build table (road, knight, settlement or city) to set it aside, and tap it there to roll it again. A row only takes its own resources, a whole build is underlined, and the caption lists what you can build. Keep a lone gold in the gold row until a second one comes up, then tap any empty slot to trade the two for that resource. The turn is saved after every tap.

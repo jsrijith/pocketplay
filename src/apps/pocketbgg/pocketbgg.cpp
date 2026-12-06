@@ -25,6 +25,8 @@
 #include "pocketbgg_filter.h"
 #include "pocketbgg_icon.h"
 #include "pocketbgg_image.h"
+#include "pocketbgg_insights.h"
+#include "pocketbgg_insights_screen.h"
 #include "pocketbgg_plays.h"
 #include "pocketbgg_list.h"
 #include "pocketbgg_logplay.h"
@@ -41,8 +43,9 @@ namespace {
 
 // The list: a caption line saying how many games and which page this is, then one row per
 // game (the name, wrapped, and a line under it with the plays, status and last-played date),
-// then a status line and FILTER, RANDOM and SYNC along the bottom. The Up and Down buttons turn the
-// pages. The details: the same caption with which game this is, the game's cover, the name
+// then a status line and FILTER, RANDOM, STATS and SYNC along the bottom. The Up and Down buttons
+// turn the pages. STATS opens the insights, worked out from the plays the last sync kept
+// (pocketbgg_insights_screen.h). The details: the same caption with which game this is, the game's cover, the name
 // large, the year, plays and status, players and time, and the date last played; Up and Down
 // step through the games. LOG PLAY on the details opens a screen to log a play of that game:
 // the date, then the regulars and anyone added, each with a PLAYED and a WON box. UPLOAD beside
@@ -63,13 +66,14 @@ constexpr int ROW_PAD_BOTTOM = 8;
 constexpr int NAME_WIDTH = INNER_WIDTH - 2 * ROW_INSET;
 constexpr int META_HEIGHT = 26;
 
-// The bottom row holds the actions, FILTER, RANDOM and SYNC. The status line above it says how
-// the last sync went.
+// The bottom row holds the actions, FILTER, RANDOM, STATS and SYNC. The status line above it says
+// how the last sync went.
 constexpr int BUTTON_TOP = SCREEN_HEIGHT - MARGIN - ui::PILL_HEIGHT;
-constexpr int BUTTON_WIDTH = (INNER_WIDTH - 2 * GAP) / 3;
+constexpr int BUTTON_WIDTH = (INNER_WIDTH - 3 * GAP) / 4;
 constexpr int FILTER_LEFT = MARGIN;
 constexpr int RANDOM_LEFT = FILTER_LEFT + BUTTON_WIDTH + GAP;
-constexpr int SYNC_LEFT = RANDOM_LEFT + BUTTON_WIDTH + GAP;
+constexpr int STATS_LEFT = RANDOM_LEFT + BUTTON_WIDTH + GAP;
+constexpr int SYNC_LEFT = STATS_LEFT + BUTTON_WIDTH + GAP;
 constexpr int STATUS_HEIGHT = 24;
 constexpr int STATUS_TOP = BUTTON_TOP - 6 - STATUS_HEIGHT;
 constexpr int LIST_BOTTOM = STATUS_TOP - 6;
@@ -186,6 +190,7 @@ class PocketBgg final : public App {
     if (view_ == View::PlayerName) return tapName(x, y);
     if (view_ == View::Upload) return tapUpload(x, y);
     if (view_ == View::Password) return tapPassword(x, y);
+    if (view_ == View::Insights) return tapInsights(x, y);
     if (ui::isOnBack(x, y)) {
       if (view_ == View::Details) {
         // Back to the page holding the game shown last, which Up and Down may have moved on
@@ -226,6 +231,7 @@ class PocketBgg final : public App {
       return TapResult::RedrawFull;
     }
     if (ui::isInBox(x, y, RANDOM_LEFT, BUTTON_TOP, BUTTON_WIDTH, ui::PILL_HEIGHT)) return pickRandom();
+    if (ui::isInBox(x, y, STATS_LEFT, BUTTON_TOP, BUTTON_WIDTH, ui::PILL_HEIGHT)) return openInsights();
 
     for (int row = firstRow(); row < endRow(); row++) {
       if (ui::isInBox(x, y, MARGIN, rowTop(row), INNER_WIDTH, heights_[row])) {
@@ -249,6 +255,13 @@ class PocketBgg final : public App {
       keyboard::draw(frame);
       return;
     }
+    if (view_ == View::Insights) {
+      char page[16];
+      std::snprintf(page, sizeof(page), "%d/%d", insightsPage_ + 1, bgg::kInsightsPages);
+      ui::drawBand(frame, "STATS", page, true);
+      drawInsights(frame);
+      return;
+    }
     ui::drawBand(frame, name(), nullptr, true);
     switch (view_) {
       case View::List:
@@ -268,6 +281,7 @@ class PocketBgg final : public App {
         break;
       case View::PlayerName:
       case View::Password:
+      case View::Insights:
         break;
     }
   }
@@ -374,7 +388,7 @@ class PocketBgg final : public App {
   int firstRow() const { return pages_[page_]; }
   int endRow() const { return page_ + 1 < pageCount() ? pages_[page_ + 1] : static_cast<int>(visible_.size()); }
 
-  enum class View { List, Details, Filters, LogPlay, PlayerName, Upload, Password };
+  enum class View { List, Details, Filters, LogPlay, PlayerName, Upload, Password, Insights };
   enum class Phase { Collection, Plays, Covers };
 
   // A new collection, shown through the filter.
@@ -459,6 +473,103 @@ class PocketBgg final : public App {
     }
     Serial.printf("PocketBGG: %u regulars saved, of %u people in the plays\n", static_cast<unsigned>(regulars.size()),
                   static_cast<unsigned>(playerCounts_.size()));
+  }
+
+  // Every play, once every page has been read, for STATS. A sync stopped partway keeps the last
+  // whole history, as the regulars do. About 35 KB for 3,400 plays.
+  void saveHistory() {
+    if (!storage::ready()) return;
+    const uint32_t startMs = millis();
+    std::vector<uint8_t> bytes;
+    bgg::packHistory(history_.history(), bytes);
+    const bool saved = storage::saveBlob(bgg::kHistorySave, bytes.data(), bytes.size());
+    Serial.printf("PocketBGG: %u plays kept for STATS, %u bytes, %s in %u ms\n",
+                  static_cast<unsigned>(history_.history().plays.size()), static_cast<unsigned>(bytes.size()),
+                  saved ? "saved" : "NOT SAVED", static_cast<unsigned>(millis() - startMs));
+    history_.clear();
+  }
+
+  // --- STATS ---
+
+  // Reads the plays the last whole sync kept, and opens on this year, or the latest year with
+  // plays when the clock isn't set or this year has none yet.
+  TapResult openInsights() {
+    const uint32_t startMs = millis();
+    insightsLoaded_ = false;
+    shownHistory_ = bgg::PlayHistory();
+    if (storage::ready()) {
+      size_t size = 0;
+      const storage::Blob blob = storage::loadBlob(bgg::kHistorySave, size);
+      if (blob) {
+        insightsLoaded_ = bgg::unpackHistory(blob.get(), size, shownHistory_);
+        if (!insightsLoaded_) Serial.println("PocketBGG: ignoring the saved plays, which couldn't be read");
+      }
+    }
+    periods_ = bgg::historyYears(shownHistory_);
+    periods_.insert(periods_.begin(), bgg::kAllTime);
+    period_ = static_cast<int>(periods_.size()) - 1;  // the latest year, or all time with none
+    if (wallClock::isSet()) {
+      const time_t now = std::time(nullptr);
+      tm local{};
+      localtime_r(&now, &local);
+      for (int i = 1; i < static_cast<int>(periods_.size()); i++) {
+        if (periods_[i] == local.tm_year + 1900) period_ = i;
+      }
+    }
+    insightsPage_ = 0;
+    computeShown();
+    Serial.printf("PocketBGG: STATS for %u plays in %u ms\n", static_cast<unsigned>(shownHistory_.plays.size()),
+                  static_cast<unsigned>(millis() - startMs));
+    view_ = View::Insights;
+    return TapResult::RedrawFull;
+  }
+
+  void computeShown() { insights_ = bgg::computeInsights(shownHistory_, periods_[period_], games_); }
+
+  TapResult tapInsights(int x, int y) {
+    if (ui::isOnBack(x, y)) {
+      // Done with them: the history and figures go, and come back from the card next time.
+      shownHistory_ = bgg::PlayHistory();
+      insights_ = bgg::Insights();
+      view_ = View::List;
+      return TapResult::RedrawFull;
+    }
+    int page = 0;
+    switch (bgg::insightsTapAt(x, y, page)) {
+      case bgg::InsightsTap::Earlier:
+        if (period_ == 0) return TapResult::Nothing;
+        period_--;
+        computeShown();
+        return TapResult::Redraw;
+      case bgg::InsightsTap::Later:
+        if (period_ + 1 >= static_cast<int>(periods_.size())) return TapResult::Nothing;
+        period_++;
+        computeShown();
+        return TapResult::Redraw;
+      case bgg::InsightsTap::Page:
+        if (page == insightsPage_) return TapResult::Nothing;
+        insightsPage_ = page;
+        return TapResult::Redraw;
+      case bgg::InsightsTap::Nothing:
+        break;
+    }
+    return TapResult::Nothing;
+  }
+
+  void drawInsights(uint8_t* frame) const {
+    char period[16];
+    if (periods_[period_] == bgg::kAllTime) {
+      std::snprintf(period, sizeof(period), "ALL TIME");
+    } else {
+      std::snprintf(period, sizeof(period), "%d", periods_[period_]);
+    }
+    bgg::InsightsModel model;
+    model.insights = insightsLoaded_ ? &insights_ : nullptr;
+    model.period = period;
+    model.canEarlier = insightsLoaded_ && period_ > 0;
+    model.canLater = insightsLoaded_ && period_ + 1 < static_cast<int>(periods_.size());
+    model.page = insightsPage_;
+    bgg::drawInsights(frame, model);
   }
 
   void loadQueue() {
@@ -1402,6 +1513,8 @@ class PocketBgg final : public App {
     phase_ = Phase::Plays;
     latest_.clear();
     playerCounts_.clear();
+    history_.clear();
+    history_.setSelf(username_);
     playsPage_ = 1;
     playsPages_ = 0;
     nextPage();
@@ -1433,6 +1546,7 @@ class PocketBgg final : public App {
     }
     bgg::addPlays(page, latest_);
     bgg::addPlayers(page, playerCounts_);
+    history_.addPage(page);
     playsPages_ = bgg::playsPages(page.total);
     const bool complete = playsPage_ >= playsPages_;
     bgg::applyLastPlayed(games_, latest_, complete);
@@ -1448,6 +1562,7 @@ class PocketBgg final : public App {
     Serial.printf("PocketBGG: last-played dates for %u of %u games\n", dated, static_cast<unsigned>(games_.size()));
     saveList();
     saveRegulars();
+    saveHistory();
     refreshOrder();
     startCovers();
   }
@@ -1617,6 +1732,7 @@ class PocketBgg final : public App {
     bgg::wipe(authorization_);
     bgg::wipe(config_.token);
     std::string().swap(answer_);
+    history_.clear();  // a part read is never saved: the last whole history stays
     // The collection is saved already. The dates read so far are kept and saved, whether every
     // page came or the plays stopped partway, and a failure then says it was the plays.
     if (phase_ == Phase::Plays) {
@@ -1738,6 +1854,8 @@ class PocketBgg final : public App {
     } else {
       ui::drawPill(frame, RANDOM_LEFT, BUTTON_TOP, BUTTON_WIDTH, "RANDOM", false);
     }
+    // STATS always opens: before a sync has kept the plays, it says to sync.
+    ui::drawPill(frame, STATS_LEFT, BUTTON_TOP, BUTTON_WIDTH, "STATS", false);
     if (syncRunning()) {
       ui::drawDimmedPill(frame, SYNC_LEFT, BUTTON_TOP, BUTTON_WIDTH, "SYNCING");
     } else if (netRunning()) {
@@ -1774,6 +1892,12 @@ class PocketBgg final : public App {
 
   TapResult step(int by) {
     if (view_ == View::List) return turnPage(by);
+    if (view_ == View::Insights) {
+      const int next = bgg::stepRow(insightsPage_, by, bgg::kInsightsPages);
+      if (next < 0) return TapResult::Nothing;
+      insightsPage_ = next;
+      return TapResult::Redraw;
+    }
     if (view_ == View::LogPlay) {
       const int next = bgg::stepRow(logPage_, by, logPageCount());
       if (next < 0) return TapResult::Nothing;
@@ -1990,6 +2114,15 @@ class PocketBgg final : public App {
   uint32_t coverStartMs_ = 0;
   uint32_t lastCoverDrawMs_ = 0;
   bgg::PlayerCounts playerCounts_;  // everyone in the plays read so far, for the regulars
+  bgg::HistoryBuilder history_;     // every play read so far, saved once the last page has come
+  // STATS while it's open: the saved plays, the periods to step through (all time, then each
+  // year with plays), and the figures for the one shown.
+  bgg::PlayHistory shownHistory_;
+  bool insightsLoaded_ = false;
+  std::vector<int> periods_;
+  int period_ = 0;
+  int insightsPage_ = 0;
+  bgg::Insights insights_;
   // Logging a play: the plays waiting to upload, and the screen's state while it's open.
   std::vector<bgg::PlayLog> queue_;
   bool queueSaveFailed_ = false;
