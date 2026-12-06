@@ -32,6 +32,7 @@ SHOTS=(
   "dotsandboxes dotsAndBoxesGame tap:240,753 tap:81,128 update tap:28,181 update tap:81,234 update tap:134,181 update tap:399,552 update tap:452,499 update tap:293,446 update update"
   "dungeon dungeonGame tap:240,756"
   "farkle farkleGame tap:240,680 tap:240,758 tap:85,316 tap:240,316 tap:395,316 tap:85,470 tap:240,470 tap:395,470 tap:124,758 tap:85,316 tap:240,316 tap:395,470 tap:240,470"
+  "fourqueens fourQueensGame tap:240,686 tap:68,504 tap:68,418 tap:412,160 tap:412,246 tap:240,504 tap:240,418 tap:412,332"
   "game2048 game2048Game swipe:400,400,100,400 swipe:240,600,240,300 swipe:100,400,400,400 swipe:240,300,240,600 swipe:400,400,100,400 swipe:240,600,240,300 swipe:400,400,100,400 swipe:240,600,240,300"
   "gridgambit gridGambitGame update"
   "islandmaps islandMapsGame"

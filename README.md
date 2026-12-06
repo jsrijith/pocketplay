@@ -2,7 +2,7 @@
 
 # PocketPlay
 
-A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 48 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
+A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 49 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
 
 PocketPlay drew heavy inspiration from [CrossPlay](https://github.com/ma-r-s/crossplay), and while it has since grown to include its own unique design, games, and features, most of its games were ported from open-source projects: fourteen from CrossPlay, including the very first ones, thirteen from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel, and six from [davozola's fork of CrossPlay](https://github.com/davozola/crossplay). I would like to extend my sincere thanks to the authors of all of them: CrossPlay laid the foundation that made this possible, and touch-licorice-apps brought many of the puzzle games and their puzzles.
 
@@ -62,6 +62,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 | [**Yacht Dice**](src/games/yachtdice/README.md) | Five dice, three rolls a turn and a scorecard of thirteen boxes, against the computer or a second Sticky nearby. |
 | [**Farkle**](src/games/farkle/README.md) | The dice game for two players, passing one Sticky or on two Stickies nearby: roll six dice, set aside the ones that score, and roll on or bank before a Farkle takes the turn. First to 10,000. |
 | [**Connect Four**](src/games/connectfour/README.md) | Drop discs against the computer to get four in a line, across, up or on a diagonal. |
+| [**Four Queens**](src/games/fourqueens/README.md) | Two players on one device, six queens each on a 5x5 board. Slide them like chess queens, with no jumping and no taking, to get four of yours in a line first. With undo, and SWAP to choose who starts. |
 | [**Reversi**](src/games/reversi/README.md) | Trap the other colour between two of yours and turn it over, on an 8x8 or 6x6 board, against the computer at four levels, a second player on the same screen, or a second Sticky nearby, with undo. |
 | [**Dots and Boxes**](src/games/dotsandboxes/README.md) | Take turns drawing lines between dots and claim every square you close, on boards from 3x3 to 6x6, against the computer at three levels, a second player on the same screen, or a second Sticky nearby, with undo. |
 | [**Checkers**](src/games/checkers/README.md) | English draughts against the computer, or against a second Sticky nearby. Taking is compulsory, and the pieces that can move are marked. |
@@ -258,6 +259,7 @@ PocketPlay keeps everything it saves in one hidden folder, `/.pocketplay/`. A fe
 | Yacht Dice | `yachtdice.sav`, `yachtdice-record.sav` | The open game and your record |
 | Farkle | `farkle.sav`, `farkle-record.sav` | The game in progress, and games played, each player's wins and the best turn |
 | Connect Four | `connectfour.sav`, `connectfour-record.sav` | The open game and your record |
+| Four Queens | `fourqueens.sav`, `fourqueens-record.sav` | The open game, and each side's wins, the draws and the last final board |
 | Reversi | `reversi.sav`, `reversi-record.sav` | The open game and your record |
 | Dots and Boxes | `dotsandboxes.sav`, `dotsandboxes-record.sav` | The open game and your record |
 | Checkers | `checkers.sav`, `checkers-record.sav` | The open game and your record |
