@@ -77,6 +77,7 @@ export PREVIEW_BLOB_wordle_answers="$DATA/wordle-answers"
 export PREVIEW_BLOB_wordle_words="$DATA/wordle-words"
 export PREVIEW_BLOB_connections_pack="$DATA/connections-pack"
 export PREVIEW_BLOB_pocketbgg_list="$DATA/pocketbgg-list"
+export PREVIEW_BLOB_pocketbgg_plays="$DATA/pocketbgg-plays"
 export PREVIEW_CARD="$DATA/card"
 
 failed=0

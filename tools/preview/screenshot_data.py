@@ -11,6 +11,8 @@ this instead:
   connections-pack   one puzzle, in the pack format of connections_pack.h
   pocketbgg-list     a made-up BGG collection of classic games, in pocketbgg_save.h's version 2,
                      with no cover URLs, so no box art is drawn
+  pocketbgg-plays    made-up plays of those games, 2024 to 2026, with invented players, in
+                     pocketbgg_insights.h's version 1, for STATS
   card/lastpiece/    Last Piece's example challenges, as a player would copy them
   card/thinkalike/   Think Alike's starter questions
   card/minesudoku/   Mine Sudoku puzzle files, in the source's format, with a puzzle made up here
@@ -50,6 +52,12 @@ POCKETBGG_GAMES = [
 ]
 POCKETBGG_SYNCED = 1794996000  # 18 November 2026, 10:00 UTC
 
+# Who plays them, for STATS: the synced user first, then invented names, the earlier ones more
+# often.
+POCKETBGG_SELF = "player"
+POCKETBGG_PEOPLE = [("Me", "player"), ("Alex", ""), ("Sam", ""), ("Jo", "jo_plays"), ("Kim", ""),
+                    ("Lee", ""), ("Robin", "")]
+
 
 def text16(text):
     data = text.encode("ascii")
@@ -62,6 +70,43 @@ def pocketbgg_list():
         # id, collId, sortSkip, year, plays, min and max players, play time, status (owned), last played
         data += struct.pack("<IIBhHBBHHI", gid, 1000 + i, 0, year, plays, low, high, minutes, 1, last)
         data += text16(name) + text16("") + text16("")
+    return data
+
+
+def pocketbgg_plays():
+    """Made-up plays of the made-up collection, newest first as a sync keeps them, from the
+    same seed each time so the screenshots don't change."""
+    rng = random.Random(7)
+    games = [g for g in POCKETBGG_GAMES if g[3] > 0]
+    weights = [g[3] for g in games]
+    plays = []
+    for _ in range(260):
+        year = rng.choice([2024, 2025, 2025, 2026, 2026, 2026])
+        month = rng.choice([1, 1, 3, 4, 6, 7, 7, 7, 8, 10, 11, 11, 12]) if year == 2026 else rng.randint(1, 12)
+        if year == 2026 and month > 11:
+            month = 11
+        day = rng.randint(1, 28)
+        game = rng.choices(range(len(games)), weights)[0]
+        low, high = games[game][4], games[game][5]
+        count = rng.choice([low, low, low, high]) if rng.random() > 0.08 else 0
+        seats = [0]
+        others = [p for p in range(1, len(POCKETBGG_PEOPLE))]
+        weights_people = [len(POCKETBGG_PEOPLE) - p for p in others]
+        while len(seats) < count:
+            pick = rng.choices(others, weights_people)[0]
+            if pick not in seats:
+                seats.append(pick)
+        plays.append((year * 10000 + month * 100 + day, game, seats[:count]))
+    plays.sort(key=lambda p: -p[0])
+    data = bytes([1]) + string(POCKETBGG_SELF) + struct.pack("<H", len(games))
+    for g in games:
+        data += struct.pack("<I", g[0]) + string(g[1])
+    data += bytes([len(POCKETBGG_PEOPLE)])
+    for name, username in POCKETBGG_PEOPLE:
+        data += string(name) + string(username)
+    data += struct.pack("<I", len(plays))
+    for date, game, seats in plays:
+        data += struct.pack("<IHB", date, game, len(seats)) + bytes(seats)
     return data
 
 
@@ -132,6 +177,8 @@ def main():
         f.write(connections_pack())
     with open(os.path.join(out, "pocketbgg-list"), "wb") as f:
         f.write(pocketbgg_list())
+    with open(os.path.join(out, "pocketbgg-plays"), "wb") as f:
+        f.write(pocketbgg_plays())
     games = os.path.join(ROOT, "src", "games")
     lastpiece = os.path.join(out, "card", "lastpiece")
     thinkalike = os.path.join(out, "card", "thinkalike")
