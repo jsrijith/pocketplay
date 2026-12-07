@@ -2,7 +2,7 @@
 
 # PocketPlay
 
-A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 50 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
+A pocket games console for the [Seeed reTerminal Sticky](https://www.seeedstudio.com/), an e-ink device with a touch screen. PocketPlay replaces the device's firmware with a home page of 51 games, from daily word puzzles to logic puzzles, card games and text adventures. Everything is played by tapping the screen, and everything is designed for e-ink: black and white, few refreshes, and nothing that moves unless you touch it.
 
 PocketPlay drew heavy inspiration from [CrossPlay](https://github.com/ma-r-s/crossplay), and while it has since grown to include its own unique design, games, and features, most of its games were ported from open-source projects: fourteen from CrossPlay, including the very first ones, thirteen from [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) by Omer Faruk Inel, and six from [davozola's fork of CrossPlay](https://github.com/davozola/crossplay). I would like to extend my sincere thanks to the authors of all of them: CrossPlay laid the foundation that made this possible, and touch-licorice-apps brought many of the puzzle games and their puzzles.
 
@@ -84,6 +84,7 @@ I have also credited all the open-source projects referenced here. If I have mis
 | [**Island Maps**](src/games/islandmaps/README.md) | 55 official and fan-made island layouts for laying out the tiles of the Forbidden Island board game, stepped through with Up and Down or picked at random. |
 | [**Authority Tracker**](src/games/authoritytracker/README.md) | Two players' scores on one screen, starting at 50, with buttons for ±1, ±5 and ±10. The game ends when a score reaches 0. |
 | [**Polyomino Panic**](src/games/polyominopanic/README.md) | Holds the decks for the paper game: deals a different starting shape to each player, then flips two shapes a round from the 40-card deck until it runs out. Plotting and scoring stay on paper. |
+| [**Patchwork Doodle**](src/games/patchworkdoodle/README.md) | Holds the cards for the board game: deals a different starter patch to each player, then lays out eight cards a round and rolls a 1-2-3 die to move the marker to the card everyone draws, over three rounds. Drawing and scoring stay on paper. |
 | [**Crown & Crest**](src/games/crowncrest/README.md) | The four dice for the two-player Crown & Crest, each with its own six faces of shields and marks: roll, then share the dice out (the roller takes one, the other player two, the roller the last). |
 | [**Sensei Duel**](src/games/senseiduel/README.md) | The move cards for the Onitama board game, base and expansion shuffled together: deals two to each player and a common card, then swaps the card each player moved with. Lies flat between two players, with one half upside down. |
 
@@ -277,6 +278,7 @@ PocketPlay keeps everything it saves in one hidden folder, `/.pocketplay/`. A fe
 | Island Maps | `islandmaps.sav` | The current map |
 | Authority Tracker | `authoritytracker.sav` | The scores |
 | Polyomino Panic | `polyominopanic.sav` | The decks |
+| Patchwork Doodle | `patchworkdoodle.sav` | The decks, the cards on the table and the marker |
 | Crown & Crest | `crowncrest.sav` | The current turn |
 | Sensei Duel | `senseiduel.sav` | The cards dealt |
 | Calculator | `calculator.sav` | The calculation on screen |

@@ -46,6 +46,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`minesweeper/`](minesweeper/) | Minesweeper | CrossPlay | Acting on a held finger (`Game::usesHold`) |
 | [`nonogram/`](nonogram/) | Nonograms | touch-licorice-apps | Half-done puzzles kept in a blob; saves as `nonograms` |
 | [`oneclue/`](oneclue/) | One Clue | Original | A deck of cards dealt without repeats, for a party game |
+| [`patchworkdoodle/`](patchworkdoodle/) | Patchwork Doodle | Original | A table of cards in fixed places, with a marker that counts on past the empty ones, drawn in landscape |
 | [`pegsolitaire/`](pegsolitaire/) | Peg Solitaire | touch-licorice-apps | Two boards, undo and a best score per board |
 | [`polyominopanic/`](polyominopanic/) | Polyomino Panic | Original | Drawing shapes from a deck for a game played on paper |
 | [`reversi/`](reversi/) | Reversi | davozola's CrossPlay fork | A game kept as its list of moves, so the save, UNDO, its checks and a nearby move (`reversi_link.h`) all replay it |

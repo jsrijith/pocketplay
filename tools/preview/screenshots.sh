@@ -49,6 +49,7 @@ SHOTS=(
   "minesweeper minesweeperGame tap:240,686 tap:240,400"
   "nonogram nonogramGame tap:113,380 tap:150,380 tap:187,380 tap:224,380 tap:261,380 tap:298,380 tap:335,380 tap:372,380 tap:409,380 tap:446,380 tap:113,417 tap:150,417 tap:187,417 tap:224,417 tap:261,417 tap:298,417 tap:335,417 tap:372,417 tap:409,417 tap:446,417"
   "oneclue oneClueGame"
+  "patchworkdoodle patchworkDoodleGame tap:700,438 down down down down down down down"
   "pegsolitaire pegSolitaireGame tap:240,310 tap:240,433 tap:364,372 tap:240,372"
   "polyominopanic polyominoPanicGame tap:240,758"
   "queens queensGame tap:240,758 tap:182,758 tap:182,758 tap:182,758"
