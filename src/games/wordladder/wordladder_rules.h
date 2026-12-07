@@ -11,44 +11,9 @@
 // Word Ladder's rules, translated from the Lua of touch-licorice-apps' apps/wordladder
 // (src/main.lua, MIT, LICENSE-licorice.txt), with no screen or card so they can be tested off
 // the device. Turn the start word into the target one letter at a time, and every step must be
-// a word. Day N from 1 November 2026 plays puzzle N, and the list starts over after the last.
+// a word. PocketPlay plays the puzzles in order by number, where the source gave one a day.
 // Words are kept in lower case, as the lists have them; the screen shows them in capitals.
 namespace wordladder {
-
-// --- Days: Howard Hinnant's civil calendar, counted from 1 January 1970 ---
-
-constexpr long daysFromCivil(int year, int month, int day) {
-  const long y = month <= 2 ? year - 1 : year;
-  const long era = (y >= 0 ? y : y - 399) / 400;
-  const long yoe = y - era * 400;
-  const long doy = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
-  const long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-  return era * 146097 + doe - 719468;
-}
-
-inline void civilFromDays(long z, int& year, int& month, int& day) {
-  z += 719468;
-  const long era = (z >= 0 ? z : z - 146096) / 146097;
-  const long doe = z - era * 146097;
-  const long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-  const long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-  const long mp = (5 * doy + 2) / 153;
-  day = static_cast<int>(doy - (153 * mp + 2) / 5 + 1);
-  month = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
-  year = static_cast<int>(yoe + era * 400 + (month <= 2 ? 1 : 0));
-}
-
-constexpr long kStartDay = daysFromCivil(2026, 11, 1);
-
-// "SAT 7 NOV": 1 January 1970 was a Thursday.
-inline std::string dateLabel(long day) {
-  static const char* const kDays[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-  static const char* const kMonths[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
-  int y, m, d;
-  civilFromDays(day, y, m, d);
-  const long wd = ((day + 4) % 7 + 7) % 7;
-  return std::string(kDays[wd]) + " " + std::to_string(d) + " " + kMonths[m - 1];
-}
 
 // --- Words ---
 
@@ -110,14 +75,9 @@ struct Puzzle {
   int par = 0;
 };
 
-inline int puzzleIndex(long day) {
-  const long k = (day - kStartDay) % kPuzzleCount;
-  return static_cast<int>(k < 0 ? k + kPuzzleCount : k);
-}
-
-inline Puzzle puzzleFor(long day) {
+// The puzzle at `index`, 0 to kPuzzleCount - 1, in the list's order.
+inline Puzzle puzzleAt(int index) {
   Puzzle p;
-  const int index = puzzleIndex(day);
   p.number = index + 1;
   const char* line = kPuzzles[index];
   std::string word;

@@ -3,7 +3,6 @@
 #include <Arduino.h>
 
 #include <cstdio>
-#include <ctime>
 #include <string>
 
 #include "core/graphics.h"
@@ -47,17 +46,21 @@ constexpr int KEYS_TOP = BUTTON_TOP - GAP - 3 * KEY_HEIGHT - 2 * KEY_GAP;
 constexpr int MESSAGE_TOP = LADDER_TOP + wl::kRows * ROW_STEP;
 constexpr int MESSAGE_HEIGHT = KEYS_TOP - 4 - MESSAGE_TOP;
 
-// The menu: the day's line, a rule and your record, with two columns of pills along the bottom.
+// The menu: the ladder's line, a rule and your record, with two columns of pills along the
+// bottom and HOW TO PLAY across the last row.
 constexpr int MENU_PILL_WIDTH = (INNER_WIDTH - GAP) / 2;
 constexpr int MENU_LINE_HEIGHT = 96;
-constexpr int MENU_PILLS = 6;
-constexpr int MENU_PILLS_TOP = BUTTON_TOP - (MENU_PILLS / 2 - 1) * (ui::PILL_HEIGHT + GAP);
+constexpr int MENU_PILLS = 5;
+constexpr int MENU_PILLS_TOP = BUTTON_TOP - (MENU_PILLS / 2) * (ui::PILL_HEIGHT + GAP);
+constexpr int TICK = 24;  // beside the status of a ladder solved before
 
 enum Button { HINT, UNDO, MENU };
-enum MenuPill { TODAY, EARLIER, LATER, START_OVER, ANSWER, RULES };
+enum MenuPill { PREVIOUS, NEXT, START_OVER, ANSWER, RULES };
 
 int buttonLeft(int b) { return MARGIN + b * (BUTTON_WIDTH + GAP); }
 int menuPillLeft(int p) { return MARGIN + (p % 2) * (MENU_PILL_WIDTH + GAP); }
+// The last pill, alone on its row, takes the whole width.
+int menuPillWidth(int p) { return p == MENU_PILLS - 1 ? INNER_WIDTH : MENU_PILL_WIDTH; }
 int menuPillTop(int p) { return MENU_PILLS_TOP + (p / 2) * (ui::PILL_HEIGHT + GAP); }
 
 int keyLeft(int row, int index) {
@@ -103,7 +106,8 @@ constexpr const char* RULES_TEXT[] = {
     "TAP A LETTER OF THE NEWEST WORD TO FRAME IT, OR MOVE THE FRAME WITH UP AND DOWN, THEN TAP ITS NEW LETTER ON THE KEYS.",
     "UNDERLINED LETTERS ARE ALREADY WHERE THE TARGET HAS THEM. PAR IS THE SHORTEST LADDER. UNDO TAKES BACK A STEP, AND "
     "HINT ADDS THE NEXT WORD OF A SHORTEST LADDER FROM WHERE YOU ARE.",
-    "A NEW LADDER EVERY DAY. MENU HAS EARLIER DAYS, EACH WITH ITS OWN LADDER.",
+    "730 LADDERS, IN ORDER. A TICK MARKS ONE YOU'VE SOLVED BEFORE. NEXT TAKES YOU ON ONCE SOLVED, AND MENU HAS "
+    "PREVIOUS AND NEXT FOR ANY LADDER.",
 };
 
 class WordLadder final : public Game {
@@ -111,13 +115,12 @@ class WordLadder final : public Game {
   const char* name() const override { return "WORD LADDER"; }
   const uint8_t* icon() const override { return wordladderIcon::ICON; }
 
-  // Opens on today's ladder, as the source does on load; a reopen keeps the day on screen.
+  // Opens on the ladder last on screen, as it was left, or on ladder 1.
   void open() override {
-    state_.today = today();
     if (!loaded_) {
       loaded_ = true;
+      wl::openLadder(state_, 0);
       load();
-      wl::openDay(state_, state_.today);
       return;
     }
     state_.mode = wl::Mode::Board;
@@ -141,8 +144,8 @@ class WordLadder final : public Game {
     for (int b = 0; b < BUTTONS; b++) {
       if (!ui::isInBox(x, y, buttonLeft(b), BUTTON_TOP, BUTTON_WIDTH, ui::PILL_HEIGHT)) continue;
       switch (static_cast<Button>(b)) {
-        case HINT:
-          return apply(wl::hintTap(state_));
+        case HINT:  // NEXT once solved
+          return apply(state_.ladder.solved ? wl::nextTap(state_) : wl::hintTap(state_));
         case UNDO:
           return apply(wl::undoTap(state_));
         case MENU:
@@ -196,7 +199,7 @@ class WordLadder final : public Game {
     if (l.solved) {
       status = "SOLVED IN " + std::to_string(l.steps.size());
     } else {
-      status = wl::dateLabel(state_.day) + (state_.day == state_.today ? "" : " (EARLIER)");
+      status = "LADDER " + std::to_string(l.puzzle.number);
     }
     status += "   PAR " + std::to_string(l.puzzle.par);
     if (hints > 0) status += "   HINTS " + std::to_string(hints);
@@ -205,20 +208,27 @@ class WordLadder final : public Game {
     } else {
       drawRectOutline(frame, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, 2);
     }
-    const Font statusFont = textWidth(Font::Size20, status.c_str()) <= INNER_WIDTH - 16 ? Font::Size20 : Font::Size14;
+    // A ladder solved before has a tick at the right, so the text keeps clear of it.
+    const bool ticked = wl::solvedBefore(state_);
+    const int room = INNER_WIDTH - 16 - (ticked ? 2 * (TICK + 12) : 0);
+    const Font statusFont = textWidth(Font::Size20, status.c_str()) <= room ? Font::Size20 : Font::Size14;
     drawTextInBox(frame, statusFont, MARGIN, STATUS_TOP, INNER_WIDTH, STATUS_HEIGHT, status.c_str(), !l.solved);
+    if (ticked) {
+      ui::drawTick(frame, MARGIN + INNER_WIDTH - 12 - TICK, STATUS_TOP + (STATUS_HEIGHT - TICK) / 2, TICK, !l.solved);
+    }
 
     drawLadder(frame);
     drawMessage(frame, MESSAGE_TOP, MESSAGE_HEIGHT, messageText().c_str());
     drawKeys(frame);
 
-    static const char* const LABELS[BUTTONS] = {"HINT", "UNDO", "MENU"};
+    // HINT becomes NEXT once the ladder is solved.
+    const char* const labels[BUTTONS] = {l.solved ? "NEXT" : "HINT", "UNDO", "MENU"};
     for (int b = 0; b < BUTTONS; b++) {
-      const bool can = b == HINT ? wl::canHint(state_) : b == UNDO ? wl::canUndo(state_) : true;
+      const bool can = b == HINT ? (l.solved ? wl::canNext(state_) : wl::canHint(state_)) : b == UNDO ? wl::canUndo(state_) : true;
       if (can) {
-        ui::drawPill(frame, buttonLeft(b), BUTTON_TOP, BUTTON_WIDTH, LABELS[b], true);
+        ui::drawPill(frame, buttonLeft(b), BUTTON_TOP, BUTTON_WIDTH, labels[b], true);
       } else {
-        ui::drawDimmedPill(frame, buttonLeft(b), BUTTON_TOP, BUTTON_WIDTH, LABELS[b]);
+        ui::drawDimmedPill(frame, buttonLeft(b), BUTTON_TOP, BUTTON_WIDTH, labels[b]);
       }
     }
   }
@@ -227,25 +237,14 @@ class WordLadder final : public Game {
   void retrySave() override { persist(); }
 
  private:
-  // No clock yet: 1 November 2026, the first day, stands in for today, as in the source.
-  static long today() {
-    const time_t now = time(nullptr);
-    tm parts;
-    localtime_r(&now, &parts);
-    const long day = wl::daysFromCivil(parts.tm_year + 1900, parts.tm_mon + 1, parts.tm_mday);
-    return parts.tm_year + 1900 < 2026 ? wl::kStartDay : day;
-  }
-
   TapResult tapMenu(int x, int y) {
     for (int p = 0; p < MENU_PILLS; p++) {
-      if (!ui::isInBox(x, y, menuPillLeft(p), menuPillTop(p), MENU_PILL_WIDTH, ui::PILL_HEIGHT)) continue;
+      if (!ui::isInBox(x, y, menuPillLeft(p), menuPillTop(p), menuPillWidth(p), ui::PILL_HEIGHT)) continue;
       switch (static_cast<MenuPill>(p)) {
-        case TODAY:
-          return apply(wl::todayTap(state_));
-        case EARLIER:
-          return apply(wl::earlierTap(state_));
-        case LATER:
-          return apply(wl::laterTap(state_));
+        case PREVIOUS:
+          return apply(wl::previousTap(state_));
+        case NEXT:
+          return apply(wl::nextTap(state_));
         case START_OVER:
           return apply(wl::startOverTap(state_));
         case ANSWER:
@@ -369,28 +368,25 @@ class WordLadder final : public Game {
   void drawMenu(uint8_t* frame) {
     ui::drawBand(frame, "MENU", nullptr, true);
     const wl::Puzzle& p = state_.ladder.puzzle;
-    const std::string line = wl::dateLabel(state_.day) + ", LADDER " + std::to_string(p.number) + " OF " +
+    const std::string line = "LADDER " + std::to_string(p.number) + " OF " +
                              std::to_string(wl::kPuzzleCount) + ": " + upper(p.start) + " TO " + upper(p.target) + ", PAR " +
                              std::to_string(p.par) + ".";
     const int h = wrappedHeight(Font::Size20, INNER_WIDTH, line.c_str());
     drawWrapped(frame, Font::Size20, MARGIN, ui::CONTENT_TOP + (MENU_LINE_HEIGHT - h) / 2, INNER_WIDTH, line.c_str(), Align::Center);
     const int ruleTop = ui::CONTENT_TOP + MENU_LINE_HEIGHT + GAP;
     fillRect(frame, MARGIN, ruleTop, INNER_WIDTH, ui::RULE, true);
-    int solved = 0;
-    for (const auto& day : state_.days) solved += day.second.solved;
-    const size_t played = state_.days.size();
-    const std::string record = played == 0 ? std::string("NO DAYS PLAYED YET")
-                                           : "SOLVED " + std::to_string(solved) + " OF " + std::to_string(played) +
-                                                 (played == 1 ? " DAY PLAYED" : " DAYS PLAYED");
+    const size_t solved = state_.solved.count();
+    const std::string record = solved == 0 ? std::string("NONE SOLVED YET")
+                                           : "SOLVED " + std::to_string(solved) + " OF " + std::to_string(wl::kPuzzleCount);
     drawTextInBox(frame, Font::Size20, MARGIN, ruleTop + ui::RULE + GAP, INNER_WIDTH, 40, record.c_str());
-    static const char* const LABELS[MENU_PILLS] = {"TODAY", "EARLIER", "LATER", "START OVER", "ANSWER", "HOW TO PLAY"};
+    static const char* const LABELS[MENU_PILLS] = {"PREVIOUS", "NEXT", "START OVER", "ANSWER", "HOW TO PLAY"};
     for (int p2 = 0; p2 < MENU_PILLS; p2++) {
-      const bool can = p2 == TODAY ? wl::canToday(state_) : p2 == EARLIER ? wl::canEarlier(state_)
-                       : p2 == LATER ? wl::canLater(state_) : p2 == START_OVER ? wl::canStartOver(state_) : true;
+      const bool can = p2 == PREVIOUS ? wl::canPrevious(state_) : p2 == NEXT ? wl::canNext(state_)
+                       : p2 == START_OVER ? wl::canStartOver(state_) : true;
       if (can) {
-        ui::drawPill(frame, menuPillLeft(p2), menuPillTop(p2), MENU_PILL_WIDTH, LABELS[p2], true);
+        ui::drawPill(frame, menuPillLeft(p2), menuPillTop(p2), menuPillWidth(p2), LABELS[p2], true);
       } else {
-        ui::drawDimmedPill(frame, menuPillLeft(p2), menuPillTop(p2), MENU_PILL_WIDTH, LABELS[p2]);
+        ui::drawDimmedPill(frame, menuPillLeft(p2), menuPillTop(p2), menuPillWidth(p2), LABELS[p2]);
       }
     }
   }
@@ -423,16 +419,16 @@ class WordLadder final : public Game {
     if (!storage::ready()) return;
     size_t size = 0;
     const storage::Blob blob = storage::loadBlob(SAVE_BLOB, size);
-    if (blob && !wl::unpackDays(blob.get(), size, state_)) Serial.println("Ignoring saved Word Ladder days");
+    if (blob && !wl::unpack(blob.get(), size, state_)) Serial.println("Ignoring saved Word Ladder progress");
   }
 
-  // Every day's ladder, on every change.
+  // The ladder on screen and the ticks, on every change.
   void persist() {
     if (!storage::ready()) {
       saveFailed_ = false;
       return;
     }
-    const std::vector<uint8_t> bytes = wl::packDays(state_);
+    const std::vector<uint8_t> bytes = wl::pack(state_);
     saveFailed_ = !storage::saveBlob(SAVE_BLOB, bytes.data(), bytes.size());
   }
 

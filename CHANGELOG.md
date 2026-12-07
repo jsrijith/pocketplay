@@ -6,6 +6,7 @@ Before a release, add what changed under `## Unreleased` at the top, and commit 
 
 ## Unreleased
 
+- **Word Ladder: no more dates.** The 730 ladders are now numbered and played in order from ladder 1, so it no longer looks as if a new one is downloaded each day. Once you solve a ladder, `HINT` becomes `NEXT`, and `MENU` has `PREVIOUS` and `NEXT` to go to any ladder, solved or not. Ladders you've solved get a tick. Your progress from the old daily ladders doesn't carry over, so everyone starts again at ladder 1.
 - **PocketBGG: `STATS`**, a look at what you've played, a year at a time or all time. `TOTALS` has your plays, games, games new to you, days played, players and H-index, how many of your owned games you played, and plays by month. `GAMES` has your 10 most played, and `PEOPLE` who you play with most, plays by player count and by day of the week. It's worked out on the device from every play a sync reads, so sync once for it to fill in.
 - **PocketBGG:** `LOG OUT` on the upload screen asks first. One tap turns it into `LOG OUT?`, and only a second tap there logs out, so a stray tap no longer means typing your BGG password again.
 - **PocketBGG: plays waiting to upload can be checked and fixed.** `VIEW` on the upload screen lists them, with the date and who played and won. Tap one, then `EDIT` to change its date or players on the `LOG PLAY` screen, or `DELETE`, which asks first.

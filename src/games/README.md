@@ -65,7 +65,7 @@ Each folder's `README.md` is for players. "From" says where a port came from; it
 | [`textadv/`](textadv/) | Text Adventures | touch-licorice-apps | Story files from the card, and the Z-machine run between taps |
 | [`thinkalike/`](thinkalike/) | Think Alike | Original | A text file the player edits on the card, reshuffled when it changes |
 | [`tictactoe/`](tictactoe/) | Tic Tac Toe | CrossPlay | The smallest game: the example to copy |
-| [`wordladder/`](wordladder/) | Word Ladder | touch-licorice-apps | A word list in a blob and a daily puzzle |
+| [`wordladder/`](wordladder/) | Word Ladder | touch-licorice-apps | Built-in puzzles played in order, with a tick for each one solved |
 | [`wordle/`](wordle/) | Wordle | CrossPlay | A larger example: several views, downloads and big saves |
 | [`yachtdice/`](yachtdice/) | Yacht Dice | CrossPlay | A turn of several steps, and a computer opponent paced so its rolls can be seen |
 

@@ -1,6 +1,6 @@
 # Word Ladder
 
-Lewis Carroll's doublets, a new one every day: change the start word into the target one letter at a time, and every step must be a word. COLD, CORD, CARD, WARD, WARM.
+Lewis Carroll's doublets, 730 of them to play in order: change the start word into the target one letter at a time, and every step must be a word. COLD, CORD, CARD, WARD, WARM.
 
 ## Screenshot
 
@@ -16,9 +16,9 @@ Drawn on a PC by `tools/preview/screenshots.sh`, with the same pixels the panel 
 
 ## Puzzles
 
-There are 730 ladders. Day 1 is 1 November 2026, and after the last one the list starts over. Most have four letters, and every third day has five. Each shortest ladder is 4 to 6 steps.
+There are 730 ladders, built in, so nothing is downloaded. They're numbered, and you play them in order, starting with ladder 1. Most have four letters, and every third has five. Each shortest ladder is 4 to 6 steps.
 
-Until the clock has been set over Wi-Fi, 1 November 2026 counts as today.
+A ladder you've solved gets a tick at the right of the line at the top, and keeps it when you play it again.
 
 ## Getting around
 
@@ -28,10 +28,9 @@ Until the clock has been set over Wi-Fi, 1 November 2026 counts as today.
 - `UNDO` takes back the last step, all the way to the start.
 - `HINT` adds the next word of a shortest ladder from where you are, even if you've left the usual one. A step from a hint is labelled `HINT`, and the capsule counts them.
 - When there are more steps than fit, the newest are shown and a row counts the rest.
-- Once solved, the capsule turns black and shows your steps beside par.
-- `MENU` shows the day's ladder number and your record. It also has:
-  - `TODAY`
-  - `EARLIER` and `LATER`, to step between days. Each day keeps its own ladder, and `LATER` stops at today.
+- Once solved, the capsule turns black and shows your steps beside par, and `HINT` becomes `NEXT`, which opens the next ladder.
+- `MENU` shows the ladder's number, its start and target, and how many of the 730 you've solved. It also has:
+  - `PREVIOUS` and `NEXT`, to go to the ladder before or after, solved or not. You don't have to solve a ladder to move on.
   - `START OVER`
   - `ANSWER`, which shows a shortest ladder
   - `HOW TO PLAY`
@@ -43,8 +42,8 @@ All in `/.pocketplay/`:
 
 | Name | Holds |
 |---|---|
-| `wordladder` | The ladder of every day you've played, up to the newest 400 days, with which steps came from hints. Written on every step, so sleep or a flat battery brings back the same ladder. |
+| `wordladder` | The ladder you're on, with its steps and which came from hints, and which of the 730 you've solved. Written on every step, so sleep or a flat battery brings back the same ladder. Only the ladder on screen keeps its steps: one you leave opens fresh next time, with its tick if you solved it. |
 
 ## Credits
 
-Translated from Omer Faruk Inel's Word Ladder in touch-licorice-apps, and modified for PocketPlay, under the MIT licence (`LICENSE-licorice.txt`). The puzzles and word lists are copied unchanged. They were built from Alan Beale's 12dicts (public domain), whose inflected forms come from Kevin Atkinson's AGID (`LICENSE-12dicts.txt`).
+Translated from Omer Faruk Inel's Word Ladder in touch-licorice-apps, and modified for PocketPlay, which plays the ladders in order where the source gave one a day, under the MIT licence (`LICENSE-licorice.txt`). The puzzles and word lists are copied unchanged. They were built from Alan Beale's 12dicts (public domain), whose inflected forms come from Kevin Atkinson's AGID (`LICENSE-12dicts.txt`).

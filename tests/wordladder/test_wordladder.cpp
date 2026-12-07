@@ -1,7 +1,7 @@
 // Word Ladder with no panel, after touch-licorice-apps' test_wordladder.py: every stored ladder is
-// a real ladder of listed words, the day's puzzle, playing a ladder, words that aren't listed or
-// are already used, UNDO, HINT on and off the stored ladder, a long ladder's rows, every day kept,
-// earlier and later days, and the save.
+// a real ladder of listed words, ladders by number with PREVIOUS and NEXT, playing a ladder, words
+// that aren't listed or are already used, UNDO, HINT on and off the stored ladder, a long ladder's
+// rows, the ticks of ladders solved, and the save.
 #include <cstdio>
 #include <deque>
 #include <map>
@@ -72,7 +72,7 @@ void testData() {
   bool ok = true;
   int five = 0;
   for (int k = 0; k < kPuzzleCount; k++) {
-    const Puzzle p = puzzleFor(kStartDay + k);
+    const Puzzle p = puzzleAt(k);
     five += p.length == 5;
     if ((p.length != 4 && p.length != 5) || p.par < 4 || p.par > 6 || p.number != k + 1) ok = false;
     std::set<std::string> seen(p.path.begin(), p.path.end());
@@ -88,15 +88,18 @@ void testData() {
   check(five >= kPuzzleCount / 3 - 1 && five <= kPuzzleCount / 3 + 1, "every third has five letters");
 }
 
-void testDays() {
-  int y, m, d;
-  civilFromDays(kStartDay, y, m, d);
-  check(y == 2026 && m == 11 && d == 1, "1 November 2026 is day 1");
-  check(dateLabel(kStartDay) == "SUN 1 NOV" && dateLabel(kStartDay + 6) == "SAT 7 NOV", "dates read as SUN 1 NOV");
-  check(dateLabel(daysFromCivil(2027, 2, 28) + 1) == "MON 1 MAR", "past the end of February");
-  check(puzzleFor(kStartDay + 4).number == 5, "day 5 plays puzzle 5");
-  check(puzzleFor(kStartDay + kPuzzleCount).number == 1, "and the list starts over after the last");
-  check(puzzleFor(kStartDay - 1).number == kPuzzleCount, "a day before the first plays the last");
+void testLadders() {
+  State s;
+  openLadder(s, 0);
+  check(s.ladder.puzzle.number == 1 && !canPrevious(s) && canNext(s), "ladder 1 first, with nothing before it");
+  check(previousTap(s) == Change::None, "no PREVIOUS from ladder 1");
+  check(nextTap(s) == Change::NewLadder && s.index == 1 && s.ladder.puzzle.number == 2, "NEXT opens ladder 2");
+  check(hintTap(s) == Change::Move && s.ladder.steps.size() == 1, "a step on ladder 2");
+  check(nextTap(s) == Change::NewLadder && previousTap(s) == Change::NewLadder && s.ladder.steps.empty(),
+        "away and back, ladder 2 is fresh");
+  check(!solvedBefore(s), "and has no tick");
+  openLadder(s, kPuzzleCount - 1);
+  check(!canNext(s) && nextTap(s) == Change::None && canPrevious(s), "no NEXT from the last ladder");
 }
 
 // Frames the letter that differs and presses its key.
@@ -113,8 +116,7 @@ Change stepTo(State& s, const std::string& w) {
 
 void testPlay() {
   State s;
-  s.today = kStartDay + 4;
-  openDay(s, s.today);
+  openLadder(s, 4);
   const std::vector<std::string> path = s.ladder.puzzle.path;
   check(s.ladder.pos == firstOpen(s.ladder), "the frame starts on the first letter still to change");
 
@@ -122,10 +124,12 @@ void testPlay() {
   for (size_t i = 1; i < path.size(); i++) last = stepTo(s, path[i]);
   check(last == Change::Solved && s.ladder.solved && s.message == Message::Solved, "the stored ladder, played, solves it");
   check(pressKey(s, 'a') == Change::None && hintTap(s) == Change::None, "nothing more once solved");
-  check(s.days.count(s.today) && s.days[s.today].solved, "and the day is kept as solved");
+  check(solvedBefore(s) && s.solved.count() == 1, "and the ladder gets its tick");
 
   check(openMenu(s) == Change::View && startOverTap(s) == Change::NewLadder && s.ladder.steps.empty(), "START OVER");
-  check(!s.days.count(s.today), "and an empty day isn't kept");
+  check(solvedBefore(s), "and keeps its tick to play again");
+  check(nextTap(s) == Change::NewLadder && !solvedBefore(s) && previousTap(s) == Change::NewLadder, "the next has none");
+  check(solvedBefore(s) && s.ladder.steps.empty() && !s.ladder.solved, "back on a solved ladder: fresh, with its tick");
 
   // A word not in the list, a word already used, the same letter, UNDO.
   const std::string& start = path[0];
@@ -181,7 +185,7 @@ void testPlay() {
   check(nearer && s.ladder.solved, "HINT follows a shortest ladder from off it, to the end");
 
   Ladder fresh;
-  wordladder::start(fresh, puzzleFor(kStartDay));
+  wordladder::start(fresh, puzzleAt(0));
   check(nextWord(fresh) == fresh.puzzle.path[1], "the next word from the start is the stored ladder's");
 }
 
@@ -202,8 +206,7 @@ bool walk(const std::string& cur, std::set<std::string>& used, const std::string
 
 void testLongAndKept() {
   State s;
-  s.today = kStartDay + 4;
-  openDay(s, s.today);
+  openLadder(s, 4);
   std::set<std::string> used = {s.ladder.puzzle.start};
   std::vector<std::string> steps;
   check(walk(s.ladder.puzzle.start, used, s.ladder.puzzle.target, 12, steps), "a long way round");
@@ -217,57 +220,60 @@ void testLongAndKept() {
   start(few, s.ladder.puzzle);
   check(rows(few).size() == 2 && newestSlot(few) == 0, "a fresh ladder is the start and the target");
 
-  // Saved and loaded back; earlier days keep their own ladder.
-  std::vector<uint8_t> bytes = packDays(s);
+  // Saved and loaded back, with the ticks.
+  s.solved.set(0);
+  s.solved.set(kPuzzleCount - 1);
+  std::vector<uint8_t> bytes = pack(s);
+  check(bytes.size() == 3 + kSolvedBytes + 2 + 2 + 12 * s.ladder.puzzle.length, "the save's size");
   State back;
-  back.today = s.today;
-  check(unpackDays(bytes.data(), bytes.size(), back), "the days load back");
-  openDay(back, back.today);
-  check(back.ladder.steps == s.ladder.steps, "with today's twelve steps");
-  check(earlierTap(back) == Change::NewLadder && back.day == back.today - 1 && back.ladder.steps.empty(), "EARLIER opens yesterday, fresh");
-  check(back.ladder.puzzle.number == 4, "yesterday's puzzle");
-  check(hintTap(back) == Change::Move && back.days.size() == 2, "and keeps its own");
-  check(laterTap(back) == Change::NewLadder && back.ladder.steps.size() == 12, "LATER back to today");
-  check(laterTap(back) == Change::None && todayTap(back) == Change::None, "no later than today");
-  check(earlierTap(back) == Change::NewLadder && back.ladder.steps.size() == 1 && hintCount(back.ladder) == 1, "yesterday's hint kept");
-  check(todayTap(back) == Change::NewLadder && back.day == back.today, "TODAY");
+  check(unpack(bytes.data(), bytes.size(), back), "the ladder loads back");
+  check(back.index == 4 && back.ladder.steps == s.ladder.steps && back.ladder.puzzle.number == 5, "on ladder 5, with its twelve steps");
+  check(back.solved == s.solved && back.solved.count() == 2, "and the ticks, the last ladder's too");
 
-  // The newest 400 days are kept.
-  State many;
-  for (int k = 0; k < 410; k++) {
-    openDay(many, kStartDay - 500 + k);
-    hintTap(many);
-  }
-  check(many.days.size() == kMaxDays && many.days.begin()->first == kStartDay - 490, "only the newest 400 days");
-  bytes = packDays(many);
-  State manyBack;
-  check(unpackDays(bytes.data(), bytes.size(), manyBack) && manyBack.days.size() == kMaxDays, "and all 400 load back");
+  // Solved, saved and loaded: still solved, with NEXT to go on.
+  State done;
+  openLadder(done, 7);
+  while (!done.ladder.solved) hintTap(done);
+  bytes = pack(done);
+  State doneBack;
+  check(unpack(bytes.data(), bytes.size(), doneBack) && doneBack.ladder.solved && doneBack.message == Message::Solved &&
+            solvedBefore(doneBack),
+        "a solved ladder loads back solved");
 }
 
 void testSaveRefused() {
   State s;
-  openDay(s, kStartDay);
+  openLadder(s, 0);
+  s.solved.set(3);
   const std::vector<std::string> path = s.ladder.puzzle.path;
   stepTo(s, path[1]);
   stepTo(s, path[2]);
-  const std::vector<uint8_t> good = packDays(s);
+  const std::vector<uint8_t> good = pack(s);
   State t;
-  check(unpackDays(good.data(), good.size(), t) && t.days.size() == 1, "a good save loads");
+  check(unpack(good.data(), good.size(), t) && t.ladder.steps.size() == 2 && t.solved.count() == 1, "a good save loads");
 
+  constexpr size_t kLadderAt = 3 + kSolvedBytes;  // the step count
   auto refused = [&](std::vector<uint8_t> bytes) {
     State u;
-    u.days[5] = Record{{"x"}, 0, false};
-    return !unpackDays(bytes.data(), bytes.size(), u) && u.days.size() == 1 && u.days.count(5);
+    openLadder(u, 9);
+    return !unpack(bytes.data(), bytes.size(), u) && u.index == 9 && u.solved.none();
   };
   std::vector<uint8_t> b = good;
-  b[0] = SAVE_VERSION + 1;
-  check(refused(b), "another version is refused, leaving the state alone");
+  b[0] = 1;
+  check(refused(b), "a version 1 save, kept by date, is refused, leaving the state alone");
   b = good;
   b.pop_back();
   check(refused(b), "a short one");
   b = good;
   b.push_back(0);
   check(refused(b), "a long one");
+  b = good;
+  b[1] = kPuzzleCount & 0xFF;
+  b[2] = kPuzzleCount >> 8;
+  check(refused(b), "a ladder past the last");
+  b = good;
+  b[kLadderAt - 1] = 0x80;  // ladder 736 of the last byte's bits
+  check(refused(b), "a tick past the last ladder");
   b = good;
   b[b.size() - 1] = 'Q';
   check(refused(b), "a letter that isn't lower case");
@@ -280,32 +286,36 @@ void testSaveRefused() {
   b[b.size() - 1] = 'q';
   check(refused(b) || isWord(std::string(b.end() - static_cast<long>(len), b.end())), "a step that isn't a word");
   b = good;
-  b[6] = 1;  // solved, but the last step isn't the target
+  b[kLadderAt + 1] = 1;  // solved, but the last step isn't the target
   check(refused(b), "solved without reaching the target");
   b = good;
-  b[7] = 4;  // a hint bit past the last step
+  b[kLadderAt + 2] = 4;  // a hint bit past the last step
   check(refused(b), "a hint bit past the steps");
-  b = good;
-  b[5] = 0;  // no steps
-  b.resize(8);
-  b.pop_back();
-  check(refused(b), "an empty day");
   // The same step twice: path[1], path[2], path[1].
   b = good;
   for (char c : path[1]) b.push_back(static_cast<uint8_t>(c));
-  b[5] = 3;
+  b[kLadderAt] = 3;
   check(refused(b), "a word twice");
-  std::vector<uint8_t> two = good;
-  two[1] = 2;
-  two.insert(two.end(), good.begin() + 3, good.end());
-  check(refused(two), "the same day twice");
+
+  // A fresh ladder, with no steps, is a good save; a solved one has to have its tick.
+  State fresh;
+  openLadder(fresh, 2);
+  b = pack(fresh);
+  State f;
+  check(unpack(b.data(), b.size(), f) && f.index == 2 && f.ladder.steps.empty(), "a fresh ladder loads");
+  State done;
+  openLadder(done, 2);
+  while (!done.ladder.solved) hintTap(done);
+  b = pack(done);
+  b[3] = 0;  // ladder 3's tick cleared
+  check(refused(b), "a solved ladder without its tick");
 }
 
 }  // namespace
 
 int main() {
   testData();
-  testDays();
+  testLadders();
   testPlay();
   testLongAndKept();
   testSaveRefused();

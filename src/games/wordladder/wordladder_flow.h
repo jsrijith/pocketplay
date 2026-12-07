@@ -1,14 +1,15 @@
 #pragma once
 
+#include <bitset>
 #include <cstdint>
-#include <map>
 #include <string>
 #include <vector>
 
 #include "wordladder_rules.h"
 
 // What each tap does to Word Ladder, with no screen or card, so it can be tested off the device:
-// the board, the menu and its pages, the message line, and the ladder kept for every day played.
+// the board, the menu and its pages, the message line, the ladder on screen and which ladders
+// have been solved.
 namespace wordladder {
 
 enum class Mode : uint8_t { Board, Menu, Answer, Rules };
@@ -18,56 +19,25 @@ enum class Message : uint8_t { Help, NotWord, Used, Full, Hint, NoLadder, Solved
 // What a tap changed, for the screen to choose its refresh and whether to save.
 enum class Change : uint8_t { None, View, Move, NewLadder, Solved };
 
-// One day's ladder as kept: the steps after the start, which came from HINT, and if solved.
-struct Record {
-  std::vector<std::string> steps;
-  uint64_t hinted = 0;
-  bool solved = false;
-};
-
-// The source keeps the newest 400 days.
-constexpr size_t kMaxDays = 400;
-
 struct State {
-  long today = kStartDay;
-  long day = kStartDay;
+  int index = 0;  // the ladder on screen, 0 to kPuzzleCount - 1
   Ladder ladder;
-  std::map<long, Record> days;
+  std::bitset<kPuzzleCount> solved;  // ladders solved at least once, for their tick
   Mode mode = Mode::Board;
   Message message = Message::Help;
   std::string word;  // the word a message names
 };
 
-// The ladder on screen, into `days`. A day with nothing played isn't kept.
-inline void keep(State& s) {
-  const Ladder& l = s.ladder;
-  const long offset = s.day - kStartDay;
-  if ((l.steps.empty() && !l.solved) || offset < -32768 || offset > 32767) {
-    s.days.erase(s.day);
-  } else {
-    Record& r = s.days[s.day];
-    r.steps = l.steps;
-    r.hinted = l.hinted;
-    r.solved = l.solved;
-  }
-  while (s.days.size() > kMaxDays) s.days.erase(s.days.begin());
-}
-
-// Opens a day's puzzle, with its kept ladder if there is one.
-inline void openDay(State& s, long day) {
-  s.day = day;
-  start(s.ladder, puzzleFor(day));
-  const auto it = s.days.find(day);
-  if (it != s.days.end()) {
-    s.ladder.steps = it->second.steps;
-    s.ladder.hinted = it->second.hinted;
-    s.ladder.solved = it->second.solved;
-    s.ladder.pos = firstOpen(s.ladder);
-  }
+// Opens a ladder, fresh: only the ladder on screen keeps its steps.
+inline void openLadder(State& s, int index) {
+  s.index = index;
+  start(s.ladder, puzzleAt(index));
   s.mode = Mode::Board;
-  s.message = s.ladder.solved ? Message::Solved : Message::Help;
+  s.message = Message::Help;
   s.word.clear();
 }
+
+inline bool solvedBefore(const State& s) { return s.solved.test(static_cast<size_t>(s.index)); }
 
 inline Change setMessage(State& s, Message m, const std::string& word = std::string()) {
   if (s.message == m && s.word == word) return Change::None;
@@ -90,10 +60,9 @@ inline Change result(State& s, Play p, const std::string& word) {
     case Play::NoLadder:
       return setMessage(s, Message::NoLadder);
     case Play::Added:  // the caller has set the message
-      keep(s);
       return Change::Move;
     case Play::Solved:
-      keep(s);
+      s.solved.set(static_cast<size_t>(s.index));
       s.message = Message::Solved;
       s.word.clear();
       return Change::Solved;
@@ -137,7 +106,6 @@ inline Change stepFrame(State& s, int delta) {
 
 inline Change undoTap(State& s) {
   if (s.mode != Mode::Board || !undo(s.ladder)) return Change::None;
-  keep(s);
   s.message = Message::Help;
   s.word.clear();
   return Change::Move;
@@ -172,25 +140,27 @@ inline Change closePage(State& s) {
   return Change::View;
 }
 
-inline bool canToday(const State& s) { return s.day != s.today; }
-inline bool canLater(const State& s) { return s.day < s.today; }
-// The save keeps a day as two bytes from 1 November 2026, so EARLIER stops 89 years back.
-inline bool canEarlier(const State& s) { return s.day - 1 - kStartDay > -32768; }
+inline bool canPrevious(const State& s) { return s.index > 0; }
+inline bool canNext(const State& s) { return s.index + 1 < kPuzzleCount; }
 inline bool canStartOver(const State& s) { return !s.ladder.steps.empty() || s.ladder.solved; }
 
-inline Change goToDay(State& s, long day) {
-  openDay(s, day);
+// PREVIOUS and NEXT open the ladder beside this one, fresh. Any ladder can be played, solved
+// or not.
+inline Change previousTap(State& s) {
+  if (!canPrevious(s)) return Change::None;
+  openLadder(s, s.index - 1);
   return Change::NewLadder;
 }
 
-inline Change todayTap(State& s) { return canToday(s) ? goToDay(s, s.today) : Change::None; }
-inline Change earlierTap(State& s) { return canEarlier(s) ? goToDay(s, s.day - 1) : Change::None; }
-inline Change laterTap(State& s) { return canLater(s) ? goToDay(s, s.day + 1) : Change::None; }
+inline Change nextTap(State& s) {
+  if (!canNext(s)) return Change::None;
+  openLadder(s, s.index + 1);
+  return Change::NewLadder;
+}
 
 inline Change startOverTap(State& s) {
   if (!canStartOver(s)) return Change::None;
   restart(s.ladder);
-  keep(s);
   s.mode = Mode::Board;
   s.message = Message::Help;
   s.word.clear();

@@ -20,7 +20,7 @@ Everything plays offline. Wordle and Connections download their puzzles over Wi-
 |---|---|
 | [**Wordle**](src/games/wordle/README.md) | **Needs Wi-Fi for new puzzles.** The daily puzzle and every past day, with a calendar archive, your record and a chart of your guesses. |
 | [**Connections**](src/games/connections/README.md) | **Needs Wi-Fi for new puzzles.** Sixteen words in four hidden groups, the daily puzzle and every past one, with a calendar archive and your record. |
-| [**Word Ladder**](src/games/wordladder/README.md) | A new ladder every day: change one word into another a letter at a time, every step a word, with par, hints and earlier days. |
+| [**Word Ladder**](src/games/wordladder/README.md) | 730 ladders to play in order: change one word into another a letter at a time, every step a word, with par, hints and a tick on each one you've solved. |
 | [**Text Adventures**](src/games/textadv/README.md) | Classic interactive fiction, with Zork I, II and III built in and any `.z3`, `.z5` or `.z8` story file you copy to the card. Tap directions and the game's own words instead of typing. |
 
 ### Logic puzzles
@@ -234,7 +234,7 @@ PocketPlay keeps everything it saves in one hidden folder, `/.pocketplay/`. A fe
 | Wi-Fi | `networks.sav` | Up to 4 remembered networks, with their passwords scrambled |
 | Wordle | `wordle.sav`, `wordle-answers.bin`, `wordle-words.bin`, `wordle-results.bin`, `wordle-games.bin` | The open game, the downloaded word lists, your results and your past games |
 | Connections | `connections.sav`, `connections-pack.bin`, `connections-results.bin` | The open board, the downloaded puzzles and your results |
-| Word Ladder | `wordladder.bin` | Progress |
+| Word Ladder | `wordladder.bin` | The ladder you're on, with its steps, and which ladders you've solved |
 | Text Adventures | `textadv.sav`, and for each story `textadv-<id>.bin`, `textadv-<id>-t.bin` and `textadv-<id>-s.bin` | Text size and last story, then each story's autosave, the end of its transcript and its `SAVE` slot |
 | D&Diagrams | `dungeon.sav` | Progress |
 | Sudoku | `sudoku.sav`, `sudoku-record.sav` | The open puzzle and your record |
