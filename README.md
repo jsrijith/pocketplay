@@ -12,12 +12,14 @@ I have also credited all the open-source projects referenced here. If I have mis
 
 ## Games included
 
+Everything plays offline. Wordle and Connections download their puzzles over Wi-Fi when you ask, then play offline until you want new ones.
+
 ### Word and story games
 
 | Game | What it is |
 |---|---|
-| [**Wordle**](src/games/wordle/README.md) | The daily puzzle and every past day, with a calendar archive, your record and a chart of your guesses. |
-| [**Connections**](src/games/connections/README.md) | Sixteen words in four hidden groups, the daily puzzle and every past one, with a calendar archive and your record. |
+| [**Wordle**](src/games/wordle/README.md) | **Needs Wi-Fi for new puzzles.** The daily puzzle and every past day, with a calendar archive, your record and a chart of your guesses. |
+| [**Connections**](src/games/connections/README.md) | **Needs Wi-Fi for new puzzles.** Sixteen words in four hidden groups, the daily puzzle and every past one, with a calendar archive and your record. |
 | [**Word Ladder**](src/games/wordladder/README.md) | A new ladder every day: change one word into another a letter at a time, every step a word, with par, hints and earlier days. |
 | [**Text Adventures**](src/games/textadv/README.md) | Classic interactive fiction, with Zork I, II and III built in and any `.z3`, `.z5` or `.z8` story file you copy to the card. Tap directions and the game's own words instead of typing. |
 
@@ -97,7 +99,7 @@ Opened from the grid icon beside the Settings cog.
 | App | What it is |
 |---|---|
 | [**Calculator**](src/apps/calculator/README.md) | A pocket calculator with + − × ÷, percent and backspace, working each step out as you go, as a desk calculator does. |
-| [**PocketBGG**](src/apps/pocketbgg/README.md) | Your BoardGameGeek collection: syncs over Wi-Fi with your own BGG token, then browses offline with each game's cover, plays and last-played date, filtered by status, plays and player count, with stats of your plays by year. Can also log plays, with who played and who won, to upload to BGG. |
+| [**PocketBGG**](src/apps/pocketbgg/README.md) | **Needs Wi-Fi to sync and upload.** Your BoardGameGeek collection: syncs over Wi-Fi with your own BGG token, then browses offline with each game's cover, plays and last-played date, filtered by status, plays and player count, with stats of your plays by year. Can also log plays, with who played and who won, to upload to BGG. |
 
 ## Disclaimer
 
@@ -433,7 +435,7 @@ Island Maps' layouts are the official islands of Forbidden Island, a game by Mat
 
 Sensei Duel deals the move cards of Onitama, a game by Shimpei Sato published by Arcane Wonders. This project isn't affiliated with either, and its card drawings are its own.
 
-Wordle and Connections are trademarks of The New York Times Company, and this project isn't affiliated with it. The firmware ships no puzzles: the device downloads them when you ask, from [mfilej/wrdl](https://github.com/mfilej/wrdl), the New York Times and [Eyefyre/NYT-Connections-Answers](https://github.com/Eyefyre/NYT-Connections-Answers). The Connections test fixture in `tests/connections/` holds a copy of that archive and is never built into the firmware.
+Wordle and Connections are trademarks of The New York Times Company, and this project isn't affiliated with it. The firmware ships no puzzles: the device downloads them when you ask, from [mfilej/wrdl](https://github.com/mfilej/wrdl), the New York Times and [Eyefyre/NYT-Connections-Answers](https://github.com/Eyefyre/NYT-Connections-Answers). These are other people's services: if one changes or stops, the game keeps the puzzles it already has but can't get new ones until PocketPlay is updated. The Connections test fixture in `tests/connections/` holds a copy of that archive and is never built into the firmware.
 
 ## Licence
 
