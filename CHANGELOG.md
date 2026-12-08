@@ -4,7 +4,7 @@ What's new in each release, written for players. Each release's notes on GitHub 
 
 Before a release, add what changed under `## Unreleased` at the top, and commit it. `scripts/release.sh` renames that heading to the version it makes. A release without a section here falls back to the list of commits.
 
-## Unreleased
+## 0.16.0
 
 - **Patchwork Doodle:** holds the cards for the board game. Deal a different starter patch to each player, then lay out eight cards a round in two rows of four. `ROLL` throws a die with two 1s, two 2s and two 3s and moves the marker to the card everyone draws, and `REMOVE` takes it off the table. Rounds 1 and 2 end with 2 cards left, which carry on into the next round, and round 3 ends with 3. Drawn sideways, and saved after every roll.
 - **Word Ladder: no more dates.** The 730 ladders are now numbered and played in order from ladder 1, so it no longer looks as if a new one is downloaded each day. Once you solve a ladder, `HINT` becomes `NEXT`, and `MENU` has `PREVIOUS` and `NEXT` to go to any ladder, solved or not. Ladders you've solved get a tick. Your progress from the old daily ladders doesn't carry over, so everyone starts again at ladder 1.
